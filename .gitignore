@@ -13,3 +13,6 @@ spikes/*/results/run.log
 # 曲ファイルとその派生物（著作物）はコミットしない
 *.geob/
 __pycache__/
+
+# 聴き比べページ（単一HTML）の成果物はコミットする
+!spikes/listen/dist/

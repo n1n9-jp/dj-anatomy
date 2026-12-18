@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>キーロックの聴き比べ（K7）</title>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">dj-anatomy / spike K7</p>
+    <h1>キーロックの聴き比べ</h1>
+    <p>自分の曲を、速度 ±8% で鳴らしたときの音質を耳で確かめます。</p>
+    <p class="privacy">曲のファイルは、この端末のブラウザの中だけで読み込みます。どこにも送りません（このページは通信しません）。</p>
+  </header>
+
+  <section aria-labelledby="h-file">
+    <h2 id="h-file"><span class="n">1</span>曲を選ぶ</h2>
+    <input type="file" id="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a,audio/*">
+    <p class="state" id="fileState">mp3、m4a のファイルを選んでください。</p>
+  </section>
+
+  <section aria-labelledby="h-pos">
+    <h2 id="h-pos"><span class="n">2</span>鳴らし始める位置</h2>
+    <input type="range" class="seek" id="seek" min="0" max="0" step="0.1" value="0" disabled aria-label="鳴らし始める位置（秒）">
+    <p class="time mono"><span id="seekLabel">0:00</span> <span class="sub">/ <span id="durLabel">0:00</span></span></p>
+  </section>
+
+  <section aria-labelledby="h-rate">
+    <h2 id="h-rate"><span class="n">3</span>速度</h2>
+    <fieldset class="seg" id="rateGroup">
+      <legend class="vh">速度</legend>
+      <label><input type="radio" name="rate" value="0.92"><span>0.92</span></label>
+      <label><input type="radio" name="rate" value="0.96"><span>0.96</span></label>
+      <label><input type="radio" name="rate" value="1.00"><span>1.00</span></label>
+      <label><input type="radio" name="rate" value="1.04"><span>1.04</span></label>
+      <label><input type="radio" name="rate" value="1.08" checked><span>1.08</span></label>
+    </fieldset>
+  </section>
+
+  <section aria-labelledby="h-mode">
+    <h2 id="h-mode"><span class="n">4</span>聴き方</h2>
+    <fieldset class="seg col" id="modeGroup">
+      <legend class="vh">聴き方</legend>
+      <label><input type="radio" name="mode" value="orig"><span>元の音<small>1.00倍・処理なし</small></span></label>
+      <label><input type="radio" name="mode" value="on" checked><span>キーロックあり<small>音程は元のまま</small></span></label>
+      <label><input type="radio" name="mode" value="off"><span>キーロックなし<small>レコードと同じく音程も変わる</small></span></label>
+    </fieldset>
+    <p class="state" id="modeNote"></p>
+  </section>
+
+  <section aria-labelledby="h-preset">
+    <h2 id="h-preset"><span class="n">5</span>設定</h2>
+    <fieldset class="seg" id="presetGroup">
+      <legend class="vh">signalsmith-stretch の設定</legend>
+      <label><input type="radio" name="preset" value="default" checked><span>既定</span></label>
+      <label><input type="radio" name="preset" value="cheaper"><span><code>preset:'cheaper'</code></span></label>
+    </fieldset>
+  </section>
+
+  <section class="transport" aria-labelledby="h-play">
+    <h2 id="h-play"><span class="n">6</span>鳴らす</h2>
+    <div class="btns">
+      <button type="button" id="play" class="primary" disabled>▶ この位置から鳴らす</button>
+      <button type="button" id="stop" disabled>■ 止める</button>
+    </div>
+    <p class="state mono" id="playState">停止中</p>
+    <p class="note">鳴らしている間に速度・聴き方・設定を変えると、位置（2）から鳴らし直します。位置を動かして手を離したときも同じです。</p>
+  </section>
+
+  <section aria-labelledby="h-listen">
+    <h2 id="h-listen">何を聴くか</h2>
+    <ul class="listen">
+      <li><b>ドラム</b><span>キックとスネアの頭が丸くなっていないか。拍の直前に、ふっと前へ漏れる音がないか。</span></li>
+      <li><b>歌声</b><span>揺れ、濁り、金属的な響きがないか。「さ行」の息の音がつぶれていないか。</span></li>
+      <li><b>伸びる音</b><span>ベースやシンセの長い音が、うねったり、にじんだりしていないか。</span></li>
+      <li><b>比べ方</b><span>同じ位置で「元の音」→「キーロックあり」→「キーロックなし」と鳴らし直す。キーロックなしで音程が変わるのは正しい動きで、聴くのは音の質。</span></li>
+      <li><b>設定</b><span>「既定」と <code>cheaper</code> で、上の3つに差があるか。</span></li>
+    </ul>
+    <p class="note">iPhone はマナーモード（消音スイッチ）だと鳴らないことがあります。イヤホンかスピーカーの音量も確かめてください。</p>
+  </section>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

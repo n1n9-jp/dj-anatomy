@@ -1,0 +1,23 @@
+{
+  "configure": null,
+  "spinMsPerQuantum": 4,
+  "quantumMs": 2.6666666666666665,
+  "before": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 2.0288,
+    "averageLatency": 0.0347,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+  },
+  "after": {
+    "underrunDuration": 6.012,
+    "underrunEvents": 600,
+    "totalDuration": 16.0548,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+  },
+  "_elapsedSec": 10.607,
+  "_chrome": "Chrome/158.0.8127.107"
+}

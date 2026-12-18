@@ -1,0 +1,12 @@
+{
+  "songs": 3,
+  "minutes": 6,
+  "bytesPerSongAudioBuffer": 138240000,
+  "note": "AudioBuffer（波形用）と、worklet に渡した複製の2つを持つ",
+  "chromeRssBeforeMB": 954.60546875,
+  "chromeRssAfterMB": 2008.0703125,
+  "increaseMB": 1053.46484375,
+  "pageAliveDecks": 3,
+  "_elapsedSec": 6.621,
+  "_chrome": "Chrome/158.0.8127.107"
+}

@@ -1,0 +1,90 @@
+{
+  "configure": null,
+  "results": [
+    {
+      "name": "一定1.04倍（基準・キーロックオン）",
+      "keylock": true,
+      "steps": 0,
+      "rateFrom": 1.04,
+      "rateTo": 1.04,
+      "hpPeakDbRelTone": -55.49254873418262,
+      "hpFrameMaxDb": -71.48653000782785,
+      "hpFrameMedianDb": -75.62926189787422
+    },
+    {
+      "name": "一定1.04倍（基準・キーロックオフ）",
+      "keylock": false,
+      "steps": 0,
+      "rateFrom": 1.04,
+      "rateTo": 1.04,
+      "hpPeakDbRelTone": -50.37238128179566,
+      "hpFrameMaxDb": -67.24902613750062,
+      "hpFrameMedianDb": -74.50647606740779
+    },
+    {
+      "name": "0.01%ずつ・レンダー量子ごと（2.67ms）・オン",
+      "keylock": true,
+      "steps": 800,
+      "rateFrom": 1,
+      "rateTo": 1.08,
+      "hpPeakDbRelTone": -53.11448380026844,
+      "hpFrameMaxDb": -73.00663274948792,
+      "hpFrameMedianDb": -75.60148662060983
+    },
+    {
+      "name": "0.01%ずつ・約60回/秒（16ms）・オン",
+      "keylock": true,
+      "steps": 300,
+      "rateFrom": 1,
+      "rateTo": 1.03,
+      "hpPeakDbRelTone": -53.185239353120615,
+      "hpFrameMaxDb": -70.50406573804729,
+      "hpFrameMedianDb": -75.54721180453156
+    },
+    {
+      "name": "0.01%ずつ・約60回/秒（16ms）・オフ",
+      "keylock": false,
+      "steps": 300,
+      "rateFrom": 1,
+      "rateTo": 1.03,
+      "hpPeakDbRelTone": -45.16164287145598,
+      "hpFrameMaxDb": -65.5708385263005,
+      "hpFrameMedianDb": -75.36037802556386
+    },
+    {
+      "name": "0.01%ずつ下げる・約60回/秒・オン",
+      "keylock": true,
+      "steps": 300,
+      "rateFrom": 1.08,
+      "rateTo": 1.05,
+      "hpPeakDbRelTone": -53.392751740489786,
+      "hpFrameMaxDb": -69.20364639270957,
+      "hpFrameMedianDb": -75.62981979695644
+    }
+  ],
+  "controls": [
+    {
+      "label": "1サンプル飛ばす",
+      "hpPeakDbRelTone": -54.19596915903272,
+      "hpFrameMaxDb": -69.44791943668871
+    },
+    {
+      "label": "12サンプル（0.25ms）飛ばす",
+      "hpPeakDbRelTone": -18.1073611373411,
+      "hpFrameMaxDb": -38.21380807572717
+    },
+    {
+      "label": "48サンプル（1ms）飛ばす",
+      "hpPeakDbRelTone": 0.8358691665627251,
+      "hpFrameMaxDb": -18.892639631028082
+    }
+  ],
+  "resolution": {
+    "clickInputSec": 59.53273958333333,
+    "expectedShiftMs": 5.952678690462676,
+    "measuredShiftMs": 6.116142262250435
+  },
+  "highpassHz": 3000,
+  "_elapsedSec": 2.937,
+  "_chrome": "Chrome/158.0.8127.107"
+}

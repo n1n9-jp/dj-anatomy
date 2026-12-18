@@ -1,3 +1,10 @@
 node_modules/
 .DS_Store
 *.log
+dist/
+.vite/
+*.wav
+*.m4a
+*.mp3
+*.f32
+spikes/*/results/run.log

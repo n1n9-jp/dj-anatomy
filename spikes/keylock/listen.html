@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K7 聴き比べ</title><link rel="stylesheet" href="/src/style.css">
+<body>
+<h1>K7 音質の聴き比べ</h1>
+<p>元の音と、signalsmith-stretch で ±8% にした音を聴き比べる。ドラムの立ち上がり（アタックがにじまないか、前に漏れないか）と、歌声（こもり、揺れ、金属的な響き）を確かめる。</p>
+<p class="note">「歌声に似せた合成音」は人の声ではないので、歌声の判断には手元の曲を使う。ファイルはブラウザの中で読むだけで、どこにも送らない。</p>
+<div class="row">
+  <label>音源 <select id="src"></select></label>
+  <input type="file" id="file" accept="audio/*">
+  <label>開始位置（秒） <input type="number" id="start" value="0" min="0" step="1" style="width:5rem"></label>
+  <button id="stop">停止</button>
+</div>
+<div class="grid" id="grid">
+  <div></div><div class="note">−8%</div><div class="note">±0%</div><div class="note">＋8%</div>
+</div>
+<p class="mono note" id="status">—</p>
+<script type="module" src="/src/listen.js"></script>
+</body></html>

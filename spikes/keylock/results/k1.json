@@ -1,0 +1,89 @@
+{
+  "configure": null,
+  "latencySec": 0.12,
+  "cases": [
+    {
+      "rate": 1.08,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.3785,
+      "cents": 1.488614562815662,
+      "pass": true
+    },
+    {
+      "rate": 1.08,
+      "keylock": false,
+      "target": 475.20000000000005,
+      "measuredHz": 476.22950000000003,
+      "cents": 3.7465858460684953,
+      "pass": true
+    },
+    {
+      "rate": 0.92,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.3969999999999,
+      "cents": 1.5613409951752246,
+      "pass": true
+    },
+    {
+      "rate": 0.92,
+      "keylock": false,
+      "target": 404.8,
+      "measuredHz": 405.89349999999996,
+      "cents": 4.670336152318511,
+      "pass": true
+    },
+    {
+      "rate": 1.16,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.365,
+      "cents": 1.4355419947771453,
+      "pass": true
+    },
+    {
+      "rate": 1.16,
+      "keylock": false,
+      "target": 510.4,
+      "measuredHz": 510.7689999999999,
+      "cents": 1.25116487459017,
+      "pass": true
+    },
+    {
+      "rate": 0.84,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.40699999999987,
+      "cents": 1.600651308233054,
+      "pass": true
+    },
+    {
+      "rate": 0.84,
+      "keylock": false,
+      "target": 369.59999999999997,
+      "measuredHz": 370.0535,
+      "cents": 2.1229257743862546,
+      "pass": true
+    },
+    {
+      "rate": 1,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.39000000000004,
+      "cents": 1.5338232449278757,
+      "pass": true
+    },
+    {
+      "rate": 1,
+      "keylock": false,
+      "target": 440,
+      "measuredHz": 440.39000000000004,
+      "cents": 1.5338232449278757,
+      "pass": true
+    }
+  ],
+  "window": "出力の1.0〜3.0秒（2秒、ハン窓、DTFTのピーク探索 0.0005Hz刻み）",
+  "_elapsedSec": 2.449,
+  "_chrome": "Chrome/158.0.8127.107"
+}

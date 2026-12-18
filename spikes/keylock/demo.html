@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>keylock デモ</title><link rel="stylesheet" href="/src/style.css">
+<body>
+<h1>キーロック再生の試作</h1>
+<p class="note">signalsmith-stretch 1.3.2 に再生を任せる。キーロックがオンなら semitones=0、オフなら semitones=12·log2(速度)。</p>
+<div class="row">
+  <label>音源 <select id="src"></select></label>
+  <input type="file" id="file" accept="audio/*" hidden>
+  <button id="play">再生</button>
+  <button id="stop">停止</button>
+</div>
+<div class="row" style="display:block">
+  <label for="rate">速度 <span class="mono" id="rateLabel">±0.00%</span></label>
+  <input type="range" class="seek" id="rate" min="-1600" max="1600" step="1" value="0" aria-label="速度">
+  <div class="row"><button id="zero">0%に戻す</button>
+  <button id="minus">−0.01%</button><button id="plus">＋0.01%</button></div>
+</div>
+<div class="row"><label><input type="checkbox" id="keylock" checked> キーロック</label></div>
+<div class="row"><label>拍 <input type="number" id="beat" value="8" min="0" style="width:5rem"></label>
+  <button id="cue">この拍から再生（0.15秒後に頭出し）</button></div>
+<p class="mono" id="pos">—</p>
+<p class="note">位置は schedule() が返した時間対応表から、AudioContext の時刻で求めている（スピーカーまでの遅延は補正していない）。拍は音源の頭を0拍目、BPMは音源の値として数える。</p>
+<script type="module" src="/src/demo.js"></script>
+</body></html>

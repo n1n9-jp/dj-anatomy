@@ -23,6 +23,7 @@ import { beatLengthAt, beatPhase, viewBarLines } from './track/grid';
 import { isAbortError, loadTrack } from './track/load';
 import type { AppState, DebugApi, DeckId, Grid, Ms, Sec, Track } from './types';
 import { mountDeckPanel, isPlayable, type DeckPanelProps } from './ui/deckPanel';
+import { installFocusModality } from './ui/focus';
 import { createGuide, type GuideObs } from './ui/guide';
 import type { UiHandle } from './ui/handle';
 import { mountMixerPanel, type MixerPanelProps } from './ui/mixerPanel';
@@ -71,6 +72,8 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
   if (text !== undefined) e.textContent = text;
   return e;
 };
+
+installFocusModality();
 
 const css = getComputedStyle(document.documentElement);
 const deckColor: Record<DeckId, string> = {

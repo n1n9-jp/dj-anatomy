@@ -29,7 +29,7 @@
 | ハッシュ | `hash.ts` | digest が終われば消える |
 | AudioBuffer | `loadTrack` → 呼び出し側 → `deck.load` | `deck.load` の中で転送して空にする。Track や store に入れない |
 | Worker 用のコピー | 解析 Worker（曲ごとに1つ） | 結果を返したら、または曲が差し替えられたら `terminate()` |
-| 再生用 | そのデッキの worklet | 次の `load`／`unload` で `dropBuffers()` |
+| 再生用 | そのデッキの worklet | 次の `load`／`unload`、または `dispose` で `dropBuffers()` |
 
 AudioBuffer をメインスレッドに持ち続ける必要はない。頭出し・速度・キーロックは秒を渡すだけで、波形や判定は Worker の結果を使う。その代わり、解析は最初から寄りの表示に足りる細かさで出す（生のサンプルで計算し直せない）。
 
@@ -58,6 +58,7 @@ AudioBuffer をメインスレッドに持ち続ける必要はない。頭出�
 - `addBuffers` の解決値が `buf.length / sampleRate` と1サンプル以内で一致するか確かめる。
 - `load` の前に `buf.getChannelData(0).byteLength === 0`（転送済み）なら例外。
 - `unload()` も止めてから `dropBuffers()`。AudioBuffer への参照を load の外に残さない。
+- `dispose()` も、閉じて止めてから `dropBuffers()`（順番待ちの操作のあと）。worklet の曲を残さない（FIX-A で追加。ノード自体は、ライブラリの `process()` が常に true を返すので、AudioContext を閉じるまで音声スレッドに残る）。
 - 転送が例外になったブラウザだけ `slice()` に切り替え、警告を出す（Safari・Firefox は未確認）。
 
 ## T-3（`track/load.ts`・`hash.ts`）で守ること

@@ -22,10 +22,21 @@ import type { Store } from './store';
 export const NUDGE_AMOUNT = 0.04;
 const DECKS: readonly DeckId[] = ['A', 'B'];
 
+/**
+ * actions が使うエンジン。DeckEngine に、止める時刻と、その時刻の位置を聞く口を足したもの（audio/deck.ts の Deck が満たす）。
+ * 一時停止の待機位置は、エンジンが実際に止まる時刻の位置にする（actions の見積もりを使うと、止まるまでに鳴った分を再開でもう一度鳴らす）。
+ */
+export interface ActionEngine extends DeckEngine {
+  /** いま stop(at) を呼んだら止まる時刻（同期） */
+  stopTimeFor(at?: Sec): Sec;
+  /** 止まっていても位置を返す（エンジンの予定の表から）。予約がなければ null */
+  heldPositionAt(t: Sec): Sec | null;
+}
+
 export interface ActionDeps {
   store: Store<AppState>;
   log: SetLog;
-  engines: Record<DeckId, DeckEngine>;
+  engines: Record<DeckId, ActionEngine>;
   mixer: Mixer;
   /**
    * File → Track と AudioBuffer。I-1 が `(f, o) => loadTrack(f, clock, o)` を渡す（T-3 がこの形で作る）。
@@ -33,7 +44,7 @@ export interface ActionDeps {
    * 世代が古くなったら actions が cancel() を呼んで結果を捨てる。isCurrent() が false になったら途中でやめてよい。
    */
   loadTrack(file: File, opts: { isCurrent(): boolean }): Promise<LoadedTrack>;
-  /** AudioContext の時刻（ctx.currentTime）。停止位置の問い合わせに使う */
+  /** AudioContext の時刻（ctx.currentTime）。止める時刻の起点に使う */
   audioNow(): Sec;
   nudgeAmount?: number;
   /** エンジンの非同期呼び出しが失敗したとき。既定は console.error */
@@ -59,7 +70,7 @@ export interface Actions {
   /** 解析の結果待ちか（ready のあと analysis が解決するまで true）。変わるときは状態の通知も出る。 */
   analysisPending(deck: DeckId): boolean;
   /**
-   * 再生。fromSec 省略＝待機位置から。atCtx 省略＝エンジン任せ（now+0.1 以上）。
+   * 再生。fromSec 省略＝待機位置から。atCtx 省略＝エンジン任せ（now+LEAD_START＝0.15秒 以上）。
    * 待機位置・playing・play イベントを更新して engine.start(fromSec ?? 待機位置, atCtx)。
    * すでに再生中なら、fromSec があるときだけ飛んで再生を続ける（なければ何もしない）。
    */
@@ -134,6 +145,8 @@ export function createActions(deps: ActionDeps): Actions {
 
   const generation: Record<DeckId, number> = { A: 0, B: 0 };
   const parked: Record<DeckId, Sec> = { A: 0, B: 0 };         // 停止中・待機中の位置
+  const parkGen: Record<DeckId, number> = { A: 0, B: 0 };      // 待機位置を書き換えた回数（止めたあとの補正が古くないか）
+  const park = (d: DeckId, v: Sec) => { parked[d] = v; parkGen[d]++; };
   const nudging: Record<DeckId, -1 | 0 | 1> = { A: 0, B: 0 };
   const engineQueue: Record<DeckId, Promise<boolean>> = { A: Promise.resolve(true), B: Promise.resolve(true) };
   const inflight = new Set<Promise<unknown>>();
@@ -193,7 +206,7 @@ export function createActions(deps: ActionDeps): Actions {
     if (st.playing && !explicit) return;
     const from = explicit ? Math.max(0, fromSec) : parked[d];
     const wasPlaying = st.playing;
-    parked[d] = from;
+    park(d, from);
     commit({ type: 'play', deck: d, value: from }, (s) => patchDeck(s, d, { playing: true }));
     void fire(`start ${d}`, () => engines[d].start(from, atCtx)).then((ok) => {
       if (!ok && !wasPlaying && deckOf(d).playing) {      // 開始に失敗したら再生中のままにしない
@@ -202,14 +215,24 @@ export function createActions(deps: ActionDeps): Actions {
     });
   }
 
-  /** 止める。pos を渡すと、エンジンに聞かずその位置で止めたことにする（曲の終わり用）。 */
+  /**
+   * 止める。エンジンが止まる時刻 T を先に決め、T の位置（エンジンの表から）を待機位置と stop イベントの値にする。
+   * stop が終わったら、エンジンの表の T の位置で待機位置を確かめ直す（止める前に送ったナッジの解除などで少し変わりうる）。
+   * pos を渡すと、エンジンに聞かずその位置で止めたことにする（曲の終わり用）。
+   */
   function stopDeck(d: DeckId, pos?: Sec, parkAt?: Sec): void {
     endNudge(d);
-    const t = deps.audioNow();
-    const at = pos ?? engines[d].positionAt(t) ?? parked[d];
-    parked[d] = parkAt ?? at;
+    const eng = engines[d];
+    const T = eng.stopTimeFor(deps.audioNow());
+    const at = pos ?? eng.heldPositionAt(T) ?? parked[d];
+    park(d, parkAt ?? at);
+    const gen = parkGen[d];
     commit({ type: 'stop', deck: d, value: at }, (s) => patchDeck(s, d, { playing: false }));
-    void fire(`stop ${d}`, () => engines[d].stop(t));
+    void fire(`stop ${d}`, () => eng.stop(T)).then((ok) => {
+      if (!ok || pos !== undefined || parkAt !== undefined || parkGen[d] !== gen) return;
+      const held = eng.heldPositionAt(T);
+      if (held !== null) parked[d] = held;
+    });
   }
 
   function setPlaying(d: DeckId, playing: boolean): void {
@@ -287,7 +310,7 @@ export function createActions(deps: ActionDeps): Actions {
         }));
         if (skipped || !isCurrent()) { dropLoaded(); return 'stale'; }
         if (!ok) throw new Error('engine.load failed');
-        parked[d] = cuePositionOf(track);
+        park(d, cuePositionOf(track));
         const st = deckOf(d);
         active[d] = { trackId: track.id, cancel: loaded.cancel };
         analysisWaiting[d] = true;
@@ -322,9 +345,9 @@ export function createActions(deps: ActionDeps): Actions {
       const track = st.trackId ? store.get().tracks[st.trackId] : undefined;
       if (st.status !== 'ready' || !track) return;
       const pos = cuePositionOf(track);
-      parked[d] = pos;
+      park(d, pos);
       commit({ type: 'cue', deck: d, value: pos }, (s) => s);
-      if (st.playing) void fire(`start ${d}`, () => engines[d].start(pos));   // at 省略＝now+0.1 以上（K8）
+      if (st.playing) void fire(`start ${d}`, () => engines[d].start(pos));   // at 省略＝now+LEAD_START 以上（K8）
     },
 
     nudgeStart(d, dir) {

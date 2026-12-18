@@ -1,7 +1,7 @@
 // A-2（EQ・ミキサー）の測定部品。ページの中（ブラウザ）で動かす：
 //   const m = await import('/test/support/mixer-measure.mjs');   // blank.html を開いたページから
 // 本実装の audio/mixer.ts を OfflineAudioContext で組み、インパルスや純音を通して dB を返す。
-import { createMixer } from '/src/audio/mixer.ts';
+import { createMixer, debugEqStats } from '/src/audio/mixer.ts';
 
 export const SR = 48000;
 const DELAY = 0.5;           // setTargetAtTime が落ち着くまで待ってから測る（秒）
@@ -163,4 +163,61 @@ export async function measureBandLevels({ freq = 1000, amp = 0.5, fader = 1, kin
   }
   await ctx.startRendering();
   return result;
+}
+
+/**
+ * EQ の種類を何度も切り替えたあと、古い EQ が切り離されているかを数える（FIX-M）。
+ * debugEqStats：いまチャンネル A につながっている EQ の数（stages）と双二次フィルタの合計（biquads）。
+ *   realtime=false … OfflineAudioContext。切り替えは ctx.suspend で音の時刻に合わせて呼ぶ。切り離しは ended だけが頼り。
+ *   realtime=true  … 実時間の AudioContext（ヘッドレス Chrome）。setTimeout の待ちで切り替える。
+ * suppressEnded：true なら ConstantSource の onended を受け取らないようにする（ended が来ない環境の再現。保険の setTimeout だけで切り離せるかを見る。realtime のみ）。
+ * gapMs：切り替えの間隔（ミリ秒。音の時刻でも実時間でも同じ値）。10回なら 20ms で「前の入れ替えを待って次を始める」連続。
+ * @returns {{ trace:{stages:number,biquads:number}[], final:object, finalKind:string, total:number }}
+ *   trace[i] は i 回目の切り替えの直前の値、final は切り替えが全部終わって settleSec 後の値
+ */
+export async function measureEqCleanup({ realtime, count = 10, gapMs = 200, settleSec = 0.6, order = 8, suppressEnded = false }) {
+  const kinds = Array.from({ length: count }, (_, i) => (i % 2 === 0 ? 'eq' : 'isolator'));
+  const finalKind = kinds[kinds.length - 1];
+  const trace = [];
+  const grab = (mixer) => { const st = debugEqStats(mixer.channels.A); trace.push({ stages: st.stages, biquads: st.biquads }); };
+  if (!realtime) {
+    const start = 0.3;
+    const seconds = start + (count * gapMs) / 1000 + 0.2 + settleSec + 1.0;
+    const { ctx, mixer, decks } = build({ seconds, order });
+    mixer.setCrossfader(0);
+    addTone(ctx, decks.A, 1000, 0.5);
+    kinds.forEach((kind, i) => {
+      ctx.suspend(start + (i * gapMs) / 1000).then(() => { grab(mixer); mixer.channels.A.setEqKind(kind); ctx.resume(); });
+    });
+    const settleAt = start + (count * gapMs) / 1000 + 0.2 + settleSec;
+    let final = null;
+    ctx.suspend(settleAt).then(() => { final = debugEqStats(mixer.channels.A); ctx.resume(); });
+    await ctx.startRendering();
+    return { trace, final, finalKind, total: count };
+  }
+  const ctx = new AudioContext({ sampleRate: SR, latencyHint: 'interactive' });
+  try {
+    await ctx.resume();
+    if (suppressEnded) {
+      const orig = ctx.createConstantSource.bind(ctx);
+      ctx.createConstantSource = (...a) => { const n = orig(...a); Object.defineProperty(n, 'onended', { set() {}, get() { return null; } }); return n; };
+    }
+    const decks = { A: ctx.createGain(), B: ctx.createGain() };
+    const mixer = createMixer({ ctx, outputNow: () => ctx.currentTime }, { A: { output: decks.A }, B: { output: decks.B } }, { order });
+    mixer.master.gain.value = 0;         // 実際に鳴らさない（グラフは動く）
+    mixer.setCrossfader(0);
+    const osc = new OscillatorNode(ctx, { frequency: 1000 }); osc.connect(decks.A); osc.start();
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    await sleep(100);
+    const t0 = ctx.currentTime;
+    for (const kind of kinds) {
+      grab(mixer);
+      mixer.channels.A.setEqKind(kind);
+      await sleep(gapMs);
+    }
+    await sleep(settleSec * 1000);
+    const final = debugEqStats(mixer.channels.A);
+    osc.stop();
+    return { trace, final, finalKind, total: count, ranSec: ctx.currentTime - t0, state: ctx.state };
+  } finally { await ctx.close(); }
 }

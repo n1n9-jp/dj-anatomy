@@ -35,6 +35,13 @@ export const EQ_SWITCH_WARMUP_SEC = 0.05;
 /** …この時間で線形にクロスフェードする（古い方 1→0、新しい方 0→1。音量は両方が同じ信号なので和が一定） */
 export const EQ_SWITCH_FADE_SEC = 0.01;
 
+/** 実時間の AudioContext で、フェード終了（t1）から ended が来なかったとき setTimeout で切り離すまでの猶予（ミリ秒） */
+const EQ_REMOVE_FALLBACK_MS = 100;
+
+function isRealtime(ctx: BaseAudioContext): boolean {
+  return typeof OfflineAudioContext === 'undefined' || !(ctx instanceof OfflineAudioContext);
+}
+
 const BAND_TC = 0.01;       // EQ・フェーダーの値を動かす時定数（秒）
 const CROSSFADER_TC = 0.02; // クロスフェーダー（spike と同じ）
 const ANALYSER_FFT_SIZE = 2048;
@@ -48,6 +55,25 @@ function setTarget(ctx: BaseAudioContext, p: AudioParam, value: number, tc: numb
 }
 
 interface Slot { stage: EqStage; gain: GainNode }
+
+/** テスト用：チャンネルにつながっている EQ の数と双二次フィルタの合計、切り離しのきっかけの内訳 */
+export interface EqDebugStats {
+  /** いま input につながっている EQ の数（切り替えの途中は 2、落ち着けば 1） */
+  stages: number;
+  /** その双二次フィルタの合計（LR8 の isolator 1つ＝18、EQ型＝3） */
+  biquads: number;
+  /** 切り替えの予約のうち、まだ古い EQ を切り離していないもの */
+  pending: number;
+  /** 古い EQ を切り離したきっかけ（ended＝ConstantSource の onended、timeout＝保険の setTimeout） */
+  removedBy: { ended: number; timeout: number };
+}
+const debugStats = new WeakMap<MixerChannel, () => EqDebugStats>();
+/** テスト用。公開の型（MixerChannel）は変えずに、EQ の切り離しを数える */
+export function debugEqStats(channel: MixerChannel): EqDebugStats {
+  const f = debugStats.get(channel);
+  if (!f) throw new Error('not a channel made by createMixer');
+  return f();
+}
 
 function createChannel(
   ctx: BaseAudioContext,
@@ -67,6 +93,8 @@ function createChannel(
   const pos: [number, number, number] = [0, 0, 0];
   let slots: Slot[] = [];
   let lastFadeEnd = 0;
+  let pending = 0;
+  const removedBy = { ended: 0, timeout: 0 };
 
   const toValue = (k: EqKind, p: number): number => (k === 'isolator' ? posToIsolatorGain(p) : posToEqDb(p));
 
@@ -82,10 +110,13 @@ function createChannel(
     return slot;
   }
 
-  function removeSlot(slot: Slot): void {
+  /** 古い EQ を切り離す。ended と setTimeout のどちらが先に来ても1回だけ動く */
+  function removeSlot(slot: Slot, by: 'ended' | 'timeout'): void {
+    if (!slots.includes(slot)) return;
     slots = slots.filter((s) => s !== slot);
     input.disconnect(slot.stage.input);
     slot.gain.disconnect();
+    removedBy[by]++;
   }
 
   addSlot('isolator', 1);
@@ -119,12 +150,32 @@ function createChannel(
       next.gain.gain.linearRampToValueAtTime(1, t1);
       latest.gain.gain.setValueAtTime(1, t0);
       latest.gain.gain.linearRampToValueAtTime(0, t1);
-      // t1 のあとで古い方を切り離す。音の時刻で動く ConstantSource の ended を使う
+      // t1 のあとで古い方を切り離す。音の時刻で動く ConstantSource の ended が本命
       // （setTimeout だと OfflineAudioContext の描画中に実時間でずれる）。
+      pending++;
       const timer = ctx.createConstantSource();
-      timer.onended = () => { removeSlot(latest); timer.disconnect(); };
+      let done = false;
+      const finish = (by: 'ended' | 'timeout') => {
+        if (done) return;
+        done = true;
+        pending--;
+        removeSlot(latest, by);
+        try { timer.disconnect(); } catch { /* 未接続 */ }
+      };
+      timer.onended = () => finish('ended');
       timer.start(0);
       timer.stop(t1);
+      // 保険：実時間の AudioContext では、ended が来ない・遅れる場合に備えて、t1 の少し後に setTimeout でも切り離す。
+      // （OfflineAudioContext は描画が実時間と別なので使わない。そちらは ended だけが頼り）
+      if (isRealtime(ctx)) {
+        // 音の時刻がまだ t1 に届いていなければ（suspend 中や処理落ち）、切り離さずに待ち直す。
+        const check = () => {
+          if (done) return;
+          if (ctx.currentTime >= t1) finish('timeout');
+          else setTimeout(check, EQ_REMOVE_FALLBACK_MS);
+        };
+        setTimeout(check, Math.max(0, (t1 - ctx.currentTime) * 1000) + EQ_REMOVE_FALLBACK_MS);
+      }
     },
 
     setFader(v) {
@@ -155,6 +206,13 @@ function createChannel(
       return [toRms(sum[0]), toRms(sum[1]), toRms(sum[2])];
     },
   };
+
+  debugStats.set(channel, () => ({
+    stages: slots.length,
+    biquads: slots.reduce((n, s) => n + s.stage.biquadCount, 0),
+    pending,
+    removedBy: { ...removedBy },
+  }));
 
   return { channel, xf };
 }

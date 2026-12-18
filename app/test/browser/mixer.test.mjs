@@ -205,4 +205,58 @@ export const tests = {
     assert.ok(r.low.A[0] > r.low.A[1] * 20 && r.low.A[0] > r.low.A[2] * 20, '100Hz は低域に');
     assert.ok(r.high.A[2] > r.high.A[0] * 20 && r.high.A[2] > r.high.A[1] * 20, '8kHz は高域に');
   },
+
+  // ---- FIX-M：切り替えのあと、古い EQ が切り離される（切り替えるたびに双二次フィルタが18個ずつ残らない） ----
+  // debugEqStats（mixer.ts のテスト用 export）で、チャンネル A につながっている EQ の数と双二次フィルタの合計を数える。
+  // 期待：切り替え中は 2（古い＋新しい）、落ち着けば 1。LR8 の isolator＝18、EQ型＝3。10回切り替えても増えない。
+
+  'EQ の切り離し（OfflineAudioContext）：10回切り替えても EQ は1つだけ残る。切り離しは ended だけが頼り': async (ctx) => {
+    const r = await inPage(ctx, (m) => m.measureEqCleanup({ realtime: false, count: 10, gapMs: 200 }));
+    console.log(`    offline 200ms間隔×10: 最大 ${Math.max(...r.trace.map((t) => t.stages))} 個, 最後 stages=${r.final.stages} biquads=${r.final.biquads} (${r.finalKind}), removedBy=${JSON.stringify(r.final.removedBy)}, pending=${r.final.pending}`);
+    assert.equal(r.final.stages, 1);
+    assert.equal(r.final.biquads, r.finalKind === 'isolator' ? 18 : 3);
+    assert.equal(r.final.pending, 0);
+    assert.ok(r.trace.every((t) => t.stages === 1), `各切り替えの直前に古い EQ が残っている: ${JSON.stringify(r.trace)}`);
+    assert.deepEqual(r.final.removedBy, { ended: 10, timeout: 0 }, 'Offline では ended で10回とも切り離される');
+  },
+
+  'EQ の切り離し（OfflineAudioContext）：20ms 間隔で連続10回でも残らない': async (ctx) => {
+    const r = await inPage(ctx, (m) => m.measureEqCleanup({ realtime: false, count: 10, gapMs: 20 }));
+    console.log(`    offline 20ms間隔×10: 最大 ${Math.max(...r.trace.map((t) => t.stages))} 個（途中）, 最後 stages=${r.final.stages} biquads=${r.final.biquads}, removedBy=${JSON.stringify(r.final.removedBy)}`);
+    assert.equal(r.final.stages, 1);
+    assert.equal(r.final.biquads, r.finalKind === 'isolator' ? 18 : 3);
+    assert.equal(r.final.pending, 0);
+    // 連続のあいだは前の入れ替えを待つので、途中で古い EQ が溜まっても、いつも 10 個以内（切り替えの回数まで）で、最後には消える
+    assert.ok(Math.max(...r.trace.map((t) => t.stages)) <= 11);
+    assert.equal(r.final.removedBy.ended, 10);
+  },
+
+  'EQ の切り離し（実時間の AudioContext）：10回切り替えても EQ は1つだけ残る': async (ctx) => {
+    const r = await inPage(ctx, (m) => m.measureEqCleanup({ realtime: true, count: 10, gapMs: 200 }));
+    console.log(`    realtime 200ms間隔×10: 最大 ${Math.max(...r.trace.map((t) => t.stages))} 個, 最後 stages=${r.final.stages} biquads=${r.final.biquads} (${r.finalKind}), removedBy=${JSON.stringify(r.final.removedBy)}, ctx=${r.state}, 音の時刻で ${r2(r.ranSec)}s`);
+    assert.equal(r.state, 'running');
+    assert.equal(r.final.stages, 1);
+    assert.equal(r.final.biquads, r.finalKind === 'isolator' ? 18 : 3);
+    assert.equal(r.final.pending, 0);
+    assert.ok(r.trace.every((t) => t.stages === 1), `各切り替えの直前に古い EQ が残っている: ${JSON.stringify(r.trace)}`);
+    assert.equal(r.final.removedBy.ended + r.final.removedBy.timeout, 10);
+  },
+
+  'EQ の切り離し（実時間の AudioContext）：すぐ続けて10回切り替えても、落ち着けば1つだけ': async (ctx) => {
+    const r = await inPage(ctx, (m) => m.measureEqCleanup({ realtime: true, count: 10, gapMs: 20, settleSec: 1.0 }));
+    console.log(`    realtime 20ms間隔×10: 途中の最大 ${Math.max(...r.trace.map((t) => t.stages))} 個, 最後 stages=${r.final.stages} biquads=${r.final.biquads}, removedBy=${JSON.stringify(r.final.removedBy)}`);
+    assert.equal(r.final.stages, 1);
+    assert.equal(r.final.biquads, r.finalKind === 'isolator' ? 18 : 3);
+    assert.equal(r.final.pending, 0);
+    assert.equal(r.final.removedBy.ended + r.final.removedBy.timeout, 10);
+  },
+
+  'EQ の切り離し（実時間の AudioContext）：ended が来なくても、保険の setTimeout で切り離される': async (ctx) => {
+    const r = await inPage(ctx, (m) => m.measureEqCleanup({ realtime: true, count: 10, gapMs: 200, suppressEnded: true }));
+    console.log(`    realtime, onended を無効にして 200ms間隔×10: 最大 ${Math.max(...r.trace.map((t) => t.stages))} 個, 最後 stages=${r.final.stages} biquads=${r.final.biquads}, removedBy=${JSON.stringify(r.final.removedBy)}`);
+    assert.equal(r.final.stages, 1);
+    assert.equal(r.final.biquads, r.finalKind === 'isolator' ? 18 : 3);
+    assert.deepEqual(r.final.removedBy, { ended: 0, timeout: 10 });
+    assert.ok(r.trace.every((t) => t.stages === 1));
+  },
 };

@@ -193,6 +193,8 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 
 ### 5.3 BPMと拍の位置
 
+> **方針の見直し中（2026年12月18日）**：矢崎はMixed In Keyで曲を解析している。キー・BPM・エネルギーレベル・キューポイント（1拍目など最大8個）はMixed In Keyの結果をタグから読み、自前の解析は「BPMを手がかりに1拍目の位置を合わせ込む」ことに絞る案を検討している。Mixed In Keyは各項目をタグに書き込める【文書：[Mixed In Key](https://mixedinkey.com/workflows/add-key-and-bpm-tags/)】が、BPMの小数の有無、書き込み先の欄、キューの保存形式（Serato向けのGEOBタグなど）は、解析済みの実ファイルで確かめてから確定する。以下は自前で検出する場合の案で、タグのない曲の予備として残す。
+
 - **基本**：web-audio-beat-detector（MIT）の `guess()` でBPMと最初の拍の位置を得る。探索範囲は既定で90〜180BPM【文書：[npm](https://npmjs.com/package/web-audio-beat-detector)】。
 - **候補**：Beat This!（ISMIR 2024、コードも重みもMIT）の小型版（約10MB）のONNXをonnxruntime-webで動かすと、拍に加えて小節の頭（ダウンビート）も推定できる【文書：[arXiv](https://arxiv.org/html/2407.21658v1)、[Hugging Face](https://huggingface.co/musetric/beat-this-onnx)】。入力のlog-mel変換はブラウザ側で書く必要がある【文書】。
   - どちらを第1版に採るかは、技術検証（6章のB1〜B3）で精度と処理時間を比べて決める。

@@ -1,0 +1,82 @@
+/* docs/design.md 3.4：生成りの背景、墨色の文字 */
+:root {
+  --bg: #F3EEE4;
+  --ink: #22201C;
+  --sub: #665F52;
+  --line: #A89F8D;
+  --soft: #E8E1D2;
+  --accent: #26466F;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  font-size: 16px; line-height: 1.7;
+}
+main { max-width: 640px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.mono, code, .eyebrow, textarea { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { font-size: .9em; }
+.eyebrow { margin: 0; font-size: .75rem; letter-spacing: .06em; color: var(--sub); }
+h1 { font-weight: 700; font-size: 1.6rem; line-height: 1.35; margin: .2rem 0 .6rem; letter-spacing: .02em; }
+header p { margin: .3rem 0; }
+.privacy { font-size: .9rem; padding: .5rem .7rem; border-left: 3px solid var(--ink); background: var(--soft); }
+section { margin-top: 1.8rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+h2 { font-size: 1rem; margin: 0 0 .6rem; display: flex; align-items: baseline; gap: .6rem; }
+.n { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .8rem; color: var(--sub); }
+.sub, .note { color: var(--sub); }
+.note { font-size: .85rem; margin: .6rem 0 0; }
+.state { margin: .6rem 0 0; font-size: .9rem; color: var(--sub); min-height: 1.5em; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.todo { margin: 0; padding-left: 1.4rem; }
+.todo li { padding: .15rem 0; }
+
+/* 1点を選ぶスライダー（トラックはつまみの左右で同じ。つまみは直径20pxの丸） */
+.seek { -webkit-appearance: none; appearance: none; background: transparent; height: 36px; margin: 0; cursor: ew-resize; width: 100%; display: block; }
+.seek::-webkit-slider-runnable-track { height: 2px; background: var(--line); border-radius: 1px; }
+.seek::-moz-range-track { height: 2px; background: var(--line); border-radius: 1px; }
+.seek::-moz-range-progress { background: transparent; }
+.seek::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -9px; border: 3px solid var(--bg); border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+.seek::-moz-range-thumb { width: 14px; height: 14px; border: 3px solid var(--bg); border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+.seek:disabled { opacity: .4; cursor: default; }
+.seek:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.volrow { display: grid; grid-template-columns: auto 1fr 3.2em; align-items: center; column-gap: .8rem; margin: 1rem 0; }
+.vollabel { font-size: .95rem; }
+.volval { text-align: right; font-size: .95rem; font-variant-numeric: tabular-nums; }
+
+fieldset.seg { border: 0; padding: 0; margin: 0; display: flex; gap: .4rem; min-width: 0; }
+.seg label { flex: 1; min-width: 0; display: block; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg span {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 48px; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 4px; font-variant-numeric: tabular-nums;
+}
+.seg input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+fieldset.seg:disabled { opacity: .4; }
+fieldset.seg:disabled label { cursor: default; }
+
+.btns { display: flex; gap: .6rem; }
+button {
+  font: inherit; min-height: 52px; padding: .5rem 1rem; border: 1px solid var(--ink); border-radius: 4px;
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+button.primary { flex: 1; background: var(--ink); color: var(--bg); font-weight: 600; }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 進み具合（つまみのない表示。スライダーではない） */
+.bar { height: 6px; background: var(--soft); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+#barFill { height: 100%; width: 0; background: var(--ink); }
+.time { margin: .4rem 0 0; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.live { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem .8rem; margin: .6rem 0; font-size: .85rem; }
+.live div { display: flex; flex-direction: column; padding: .35rem .6rem; background: var(--soft); border-radius: 4px; min-width: 0; }
+.live dt { color: var(--sub); font-size: .75rem; }
+.live dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 1; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+
+textarea {
+  display: block; width: 100%; font-size: .8rem; line-height: 1.55; color: var(--ink); background: var(--soft);
+  border: 1px solid var(--line); border-radius: 4px; padding: .6rem .7rem; margin-bottom: .6rem; resize: vertical;
+}

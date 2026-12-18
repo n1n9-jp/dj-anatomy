@@ -16,3 +16,6 @@ __pycache__/
 
 # 聴き比べページ（単一HTML）の成果物はコミットする
 !spikes/listen/dist/
+
+# ノートPCでの負荷確認ページ（単一HTML）の成果物はコミットする
+!spikes/laptop-check/dist/

@@ -1,0 +1,12 @@
+{
+  "name": "dj-anatomy-spike-tags",
+  "private": true,
+  "type": "module",
+  "description": "dj-anatomy 技術検証 T1: MIK のタグ（m4a）、Chrome の priming の扱い、MIK の拍と音のずれ",
+  "scripts": {
+    "chrome-decode": "node chrome-decode.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

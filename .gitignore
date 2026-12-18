@@ -7,4 +7,9 @@ dist/
 *.m4a
 *.mp3
 *.f32
+*.aac
+*.flac
 spikes/*/results/run.log
+# 曲ファイルとその派生物（著作物）はコミットしない
+*.geob/
+__pycache__/

@@ -184,6 +184,78 @@ export const tests = {
     assert.deepEqual(errors, []);
   },
 
+  'ずれのメッセージ：再生位置が off の区間の中だけ出る。drift なし（解析中）は帯もメッセージもない': async (ctx) => {
+    const { page, errors } = await ctx.open('/gallery.html', { viewport: { width: 1000, height: 700, deviceScaleFactor: 1 } });
+    const r = await page.evaluate(async () => {
+      const { mountWaveformView, DRIFT_MESSAGE } = await import('/src/ui/waveformView.ts');
+      const n = 6000;
+      const silent = { pointsPerSec: 100, low: new Float32Array(n), mid: new Float32Array(n), high: new Float32Array(n) };
+      const beats = Float64Array.from({ length: 100 }, (_, i) => i * 0.5);                  // 0〜49.5 秒
+      const drift = [
+        { fromBeat: 0, toBeat: 20, status: 'ok', offsetMs: 0 },                              // 0〜10 秒
+        { fromBeat: 20, toBeat: 40, status: 'off', offsetMs: 120 },                          // 10〜20 秒
+        { fromBeat: 40, toBeat: 60, status: 'unknown', offsetMs: null },                     // 20〜30 秒
+      ];
+      const box = document.createElement('div');
+      box.style.cssText = 'width:800px;height:140px;position:fixed;left:0;top:0';
+      document.body.appendChild(box);
+      const h = mountWaveformView(box, {});
+      const canvas = box.querySelector('canvas'), g = canvas.getContext('2d');
+      const note = () => box.querySelector('.wave-drift-note');
+      const bandY = () => canvas.height - 8 + 1;                                              // 帯の最上段（dpr 1。描いたあとの canvas の高さ）
+      const redPixels = () => { const d = g.getImageData(0, bandY(), canvas.width, 1).data; let c = 0; for (let x = 0; x < canvas.width; x++) if (d[x * 4 + 3] > 200 && d[x * 4] > 150 && d[x * 4 + 1] < 80) c++; return c; };
+      const redAt = (x) => { const d = g.getImageData(x, bandY(), 1, 1).data; return d[3] > 200 && d[0] > 150 && d[1] < 80; };
+      const show = (p, d) => h.update({ waveform: silent, positionSec: p, windowSec: 16, bars: [], beats, drift: d, deckColor: '#1F3A6E' });
+      const snap = (label, p, d) => { show(p, d); const el = note(); return { label, text: el.textContent, hidden: getComputedStyle(el).display === 'none', band: canvas.dataset.driftBand, red: redPixels(), box: el.getBoundingClientRect().toJSON() }; };
+      const out = {
+        analyzing: snap('解析中（drift なし）、位置は off の中', 15, null),
+        okSeg: snap('ok の中（窓は −6〜10 秒で off にかからない）', 2, drift),
+        offSeg: snap('off の中', 15, drift),
+        offStart: snap('off の始まりちょうど', 10, drift),
+        offEnd: snap('off の終わりちょうど（unknown の始まり）', 20, drift),
+        unknownSeg: snap('unknown の中', 25, drift),
+        outside: snap('区間の外（最後のあと）', 45, drift),
+        message: DRIFT_MESSAGE,
+      };
+      // 帯の赤は波形と同じ時間軸：位置 15 秒の窓（7〜23）では、10 秒（x=400+(10-15)*50=150）から 20 秒（x=650）まで
+      show(15, drift);
+      out.redX = { before: redAt(140), start: redAt(160), end: redAt(640), after: redAt(660) };
+      // 位置を 4 秒進めると赤は 200px 左へ（10 秒が x=-50＝画面の外、20 秒が x=450）
+      show(19, drift);
+      out.redX2 = { first: redAt(10), mid: redAt(440), after: redAt(460) };
+      // 同じ文なら DOM を書き換えない（毎フレームの更新を避ける）
+      const el = note();
+      let writes = 0; const mo = new MutationObserver((m) => { writes += m.length; }); mo.observe(el, { childList: true, characterData: true, subtree: true });
+      for (let i = 0; i < 30; i++) show(15 + i * 0.01, drift);
+      await new Promise((r) => setTimeout(r, 30));
+      out.writes = writes; mo.disconnect();
+      // 文はデッキの波形の左下、帯より上（canvas の中）
+      out.noteInside = { top: out.offSeg.box.top >= 0, bottom: out.offSeg.box.bottom <= 140 - 8 };
+      h.destroy();
+      out.removed = !box.querySelector('.wave-drift-note');
+      box.remove();
+      return out;
+    });
+    const msg = r.message;
+    assert.equal(r.message, 'この区間はグリッドと音がずれています');
+    // 解析中：帯もメッセージもない。位置が off の中でも
+    assert.equal(r.analyzing.band, 'none'); assert.equal(r.analyzing.red, 0, '解析中に帯が描かれている'); assert.ok(r.analyzing.hidden && r.analyzing.text === '');
+    // ok・unknown・区間の外：文は出ない。off の中：文が出て、ずれが入る
+    for (const k of ['okSeg', 'unknownSeg', 'outside']) assert.ok(r[k].hidden && r[k].text === '', `${r[k].label}でメッセージが出ている：${r[k].text}`);
+    for (const k of ['offSeg', 'offStart']) { assert.ok(!r[k].hidden, `${r[k].label}でメッセージが出ていない`); assert.equal(r[k].text, `${msg}（約 +120ms）`); }
+    assert.ok(r.offEnd.hidden, '区間の終わりちょうど（次の区間の始まり）では文が出ない');
+    assert.equal(r.offSeg.band, 'shown');
+    // 帯：off の区間が赤。時間軸は波形と同じ
+    assert.ok(r.offSeg.red > 0, 'off の区間に帯の赤がない');
+    assert.equal(r.okSeg.red, 0, 'off にかからない窓なのに帯が赤い');
+    assert.deepEqual(r.redX, { before: false, start: true, end: true, after: false }, `赤の位置が 10〜20 秒でない：${JSON.stringify(r.redX)}`);
+    assert.deepEqual(r.redX2, { first: true, mid: true, after: false }, `位置を進めたときの赤の位置が違う：${JSON.stringify(r.redX2)}`);
+    assert.equal(r.writes, 0, `同じ文のあいだに DOM を ${r.writes} 回書き換えた`);
+    assert.ok(r.noteInside.top && r.noteInside.bottom, `文が波形の枠の外か、帯にかかっている：${JSON.stringify(r.offSeg.box)}`);
+    assert.ok(r.removed, 'destroy でメッセージが残る');
+    assert.deepEqual(errors, []);
+  },
+
   '32小節線の番号は内部の基準（0 始まり）+1 で出す。ずれの帯の色は --drift-* から読む': async (ctx) => {
     const { page, errors } = await ctx.open('/gallery.html', { viewport: { width: 1000, height: 700, deviceScaleFactor: 1 } });
     const r = await page.evaluate(async () => {

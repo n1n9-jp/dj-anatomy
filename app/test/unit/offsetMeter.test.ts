@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALIGNED_MS, FLOW_MS_PER_BEAT, METER_LINE, TEXT_ALIGNED, TEXT_NONE,
-  captionFor, classifyMeter, driftPerBeat, foldDelta, formatOffset, msToRatio, roundMs, msToX, offsetSide, recentHistory, trailOpacity,
+  captionFor, classifyMeter, noneText, driftPerBeat, foldDelta, formatOffset, msToRatio, roundMs, msToX, offsetSide, recentHistory, trailOpacity,
 } from '../../src/ui/offsetMeter';
 
 const BEAT = 500; // 120 BPM。半拍＝250ms
@@ -79,15 +79,26 @@ describe('文言', () => {
     expect(formatOffset(0.6)).toBe('B +1ms 遅れ');
   });
   it('値がない（null・NaN）とき', () => {
-    expect(formatOffset(null)).toBe('拍の情報がありません');
+    expect(formatOffset(null)).toBe('ずれを表示できません');
     expect(formatOffset(NaN)).toBe(TEXT_NONE);
-    expect(TEXT_NONE).toBe('拍の情報がありません');
+    expect(TEXT_NONE).toBe('ずれを表示できません');
+  });
+  it('値がない理由ごとの文言（理由がなければ汎用の文）', () => {
+    expect(noneText('not-both-playing')).toBe('AとBを両方再生すると表示します');
+    expect(noneText('b-no-grid')).toBe('Bの曲に拍の情報がありません');
+    expect(noneText('a-no-grid')).toBe('Aの曲に拍の情報がありません');
+    expect(noneText('b-analyzing')).toBe('Bの曲を解析しています');
+    expect(noneText('a-analyzing')).toBe('Aの曲を解析しています');
+    expect(noneText()).toBe(TEXT_NONE);
+    expect(noneText(undefined)).toBe(TEXT_NONE);
   });
   it('表示用の桁そろえ：値が変わっても「ms」の位置が動かない', () => {
     const a = formatOffset(5, true), b = formatOffset(-123, true), c = formatOffset(23, true);
-    expect(a).toBe('B   +5ms 遅れ');
-    expect(c).toBe('B  +23ms 遅れ');
+    expect(a).toBe('B +  5ms 遅れ');
+    expect(c).toBe('B + 23ms 遅れ');
     expect(b).toBe('B −123ms 先行');
+    // B と符号の間は空かない（桁をそろえる空白は符号のあと）
+    for (const t of [a, b, c]) expect(t.startsWith('B ') && !t.startsWith('B  ')).toBe(true);
     expect(a.indexOf('ms')).toBe(b.indexOf('ms'));
     expect(c.indexOf('ms')).toBe(b.indexOf('ms'));
   });
@@ -123,12 +134,12 @@ describe('流れている／止まって外れている／中央 の見分け', 
     expect(driftPerBeat(history, BEAT)).toBeCloseTo(24, 9);
     const s = classifyMeter({ ...base, offsetMs: 108, history });
     expect(s).toMatchObject({ kind: 'flowing', dir: 'late' });
-    expect(captionFor(s)).toContain('右へ流れている：テンポが違う');
+    expect(captionFor(s)).toBe('Bがだんだん遅れていく → Bのピッチを少し上げる');
   });
   it('1拍ごとに −8ms ずつ → 左へ流れている（Bの方が速い）', () => {
     const s = classifyMeter({ ...base, offsetMs: -60, history: hist([-4, -12, -20, -28, -36, -44, -52]) });
     expect(s).toMatchObject({ kind: 'flowing', dir: 'early' });
-    expect(captionFor(s)).toContain('左へ');
+    expect(captionFor(s)).toBe('Bがだんだん先に行く → Bのピッチを少し下げる');
   });
   it('端から反対の端へ跳んでも流れと見なす（+240 → −250 は +10ms の動き）', () => {
     const h = hist([220, 230, 240, -250, -240, -230]);
@@ -138,7 +149,7 @@ describe('流れている／止まって外れている／中央 の見分け', 
   it('+45ms 前後で止まっている → 止まって外れている（位相のずれ）', () => {
     const s = classifyMeter({ ...base, offsetMs: 46, history: hist([44, 47, 45, 46, 44, 47, 46, 45]) });
     expect(s.kind).toBe('steady');
-    expect(captionFor(s)).toContain('止まって外れている：位相がずれている');
+    expect(captionFor(s)).toBe('拍の頭がずれている（ナッジで直す）');
   });
   it('0 付近で止まっている → 中央（合っている）', () => {
     expect(classifyMeter({ ...base, offsetMs: 0, history: hist([2, 1, 0, -1, 0, 1, 0, -1]) }).kind).toBe('aligned');

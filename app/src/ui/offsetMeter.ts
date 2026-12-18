@@ -6,12 +6,20 @@
 //    ms→x の換算・文言・状態の判定は DOM なしの純関数（単体テストの対象）。
 //  - 入力の ms は offsetMs() が ±½拍に畳んだ値を前提にする。範囲外が来たら畳まず、線の端に留める（clamp）。
 //  - 色だけに頼らない：A は丸●、B はひし形◆、「A」「B」の文字、SYNC は枠つきの文字の印。
-//  - 設計書 3.3 のねらい：点が一方向へ流れる＝テンポが違う／止まって外れている＝位相がずれている。
+//  - 設計書 3.3 のねらい：点が一方向へ流れる＝テンポが違う（ピッチで直す）／止まって外れている＝拍の頭がずれている（ナッジで直す）。
 //    直近8拍の B を古いほど薄く残し、一方向に並べば「流れ」、同じ場所に重なれば「止まっている」と見える。
 import type { Ms } from '../types';
 import type { UiHandle } from './handle';
 
 export interface OffsetHistoryPoint { beat: number; ms: Ms }
+
+/**
+ * 値がない（offsetMs が null）理由。表示の文言を出し分ける。
+ *  not-both-playing  A・B のどちらかが再生していない
+ *  a-no-grid／b-no-grid  その曲に拍の情報（グリッド）がない
+ *  a-analyzing／b-analyzing  その曲の解析がまだ終わっていない（解析は再生と並行して進む）
+ */
+export type OffsetNoneReason = 'not-both-playing' | 'a-no-grid' | 'b-no-grid' | 'a-analyzing' | 'b-analyzing';
 
 export interface OffsetMeterProps {
   /** いまのずれ（ms）。正＝Bが遅れ、負＝Bが先行。値がない（どちらかが止まっている、グリッドなし）なら null */
@@ -22,7 +30,9 @@ export interface OffsetMeterProps {
   history: readonly OffsetHistoryPoint[];
   /** SYNC がオンか。オンでも表示は消さず「SYNC」の印を付ける（設計書 3.3） */
   sync: boolean;
-  /** 状態の一言（「右へ流れている：テンポが違う」など）を出すか。既定 true（H-1 が別に出すなら false） */
+  /** offsetMs が null のとき、その理由。省略すると「ずれを表示できません」と出す */
+  noneReason?: OffsetNoneReason;
+  /** 状態の一言（「Bがだんだん遅れていく → Bのピッチを少し上げる」など）を出すか。既定 true（H-1 が別に出すなら false） */
   showCaption?: boolean;
 }
 export interface OffsetMeterCallbacks {}
@@ -82,20 +92,34 @@ export function offsetSide(ms: Ms): OffsetSide {
 
 /** 「ずれなし」の文言 */
 export const TEXT_ALIGNED = 'ずれなし';
-/** 値がないときの文言 */
-export const TEXT_NONE = '拍の情報がありません';
+/** 値がないときの文言（理由が分からないとき） */
+export const TEXT_NONE = 'ずれを表示できません';
+
+/** 値がないときの文言。理由に応じて出し分ける */
+export function noneText(reason?: OffsetNoneReason): string {
+  switch (reason) {
+    case 'not-both-playing': return 'AとBを両方再生すると表示します';
+    case 'a-no-grid': return 'Aの曲に拍の情報がありません';
+    case 'b-no-grid': return 'Bの曲に拍の情報がありません';
+    case 'a-analyzing': return 'Aの曲を解析しています';
+    case 'b-analyzing': return 'Bの曲を解析しています';
+    default: return TEXT_NONE;
+  }
+}
 
 /**
  * ずれの文言。整数 ms に丸める。
- *   +23 → 「B +23ms 遅れ」／ −12 → 「B −12ms 先行」／ 0（丸めて0）→ 「ずれなし」／ null・NaN → 「拍の情報がありません」
- * pad=true なら、符号つきの数を4桁に右揃えにして、値が変わっても「ms」「遅れ」の位置が動かないようにする（表示用。等幅の書体が前提）。
+ *   +23 → 「B +23ms 遅れ」／ −12 → 「B −12ms 先行」／ 0（丸めて0）→ 「ずれなし」／ null・NaN → 「ずれを表示できません」（理由つきは noneText）
+ * pad=true なら、符号のあとに空白を足して符号つきの数を4桁にそろえ、値が変わっても「ms」「遅れ」の位置が動かないようにする（表示用。等幅の書体が前提）。
+ * 空白は符号の「あと」に入れるので、B と符号の間は空かない。例 「B + 46ms 遅れ」「B −123ms 先行」「B +  5ms 遅れ」
  */
 export function formatOffset(ms: Ms | null, pad = false): string {
   if (ms === null || !isNum(ms)) return TEXT_NONE;
   const r = roundMs(ms);
   if (r === 0) return TEXT_ALIGNED;
-  const signed = `${r > 0 ? '+' : '−'}${Math.abs(r)}`;
-  return `B ${pad ? signed.padStart(4, ' ') : signed}ms ${r > 0 ? '遅れ' : '先行'}`;
+  const sign = r > 0 ? '+' : '−';
+  const digits = String(Math.abs(r));
+  return `B ${sign}${pad ? digits.padStart(3, ' ') : digits}ms ${r > 0 ? '遅れ' : '先行'}`;
 }
 
 /** 履歴の整え：有限の値だけ、beat の昇順にして、末尾の HISTORY_LEN 個 */
@@ -124,8 +148,8 @@ export function driftPerBeat(history: readonly OffsetHistoryPoint[], beatMs: Ms 
 /**
  * 見分けの結果。
  *  none     値がない
- *  flowing  点が一方向へ流れている（テンポが違う）。dir：late＝右へ、early＝左へ
- *  steady   止まっていて、中央から外れている（位相がずれている）
+ *  flowing  点が一方向へ流れている（テンポが違う）。dir：late＝右へ（Bがだんだん遅れる）、early＝左へ（Bがだんだん先に行く）
+ *  steady   止まっていて、中央から外れている（拍の頭がずれている）
  *  aligned  止まっていて、ほぼ中央
  *  unknown  まだ履歴が足りず、言えない
  */
@@ -147,8 +171,8 @@ export function classifyMeter(p: Pick<OffsetMeterProps, 'offsetMs' | 'beatMs' | 
 /** 状態の一言（設計書 3.3 の見分け） */
 export function captionFor(s: MeterState): string {
   switch (s.kind) {
-    case 'flowing': return `${s.dir === 'late' ? '右' : '左'}へ流れている：テンポが違う（ピッチで直す）`;
-    case 'steady': return '止まって外れている：位相がずれている（ナッジで直す）';
+    case 'flowing': return s.dir === 'late' ? 'Bがだんだん遅れていく → Bのピッチを少し上げる' : 'Bがだんだん先に行く → Bのピッチを少し下げる';
+    case 'steady': return '拍の頭がずれている（ナッジで直す）';
     case 'aligned': return 'ほぼ合っている';
     default: return '';
   }
@@ -254,14 +278,15 @@ export function mountOffsetMeter(el: HTMLElement, callbacks: OffsetMeterCallback
   function update(p: OffsetMeterProps): void {
     const state = classifyMeter(p);
     const hasValue = state.kind !== 'none';
-    const text = hasValue ? formatOffset(p.offsetMs, true) : TEXT_NONE;
+    const none = noneText(p.noneReason);
+    const text = hasValue ? formatOffset(p.offsetMs, true) : none;
     const cap = p.showCaption === false ? '' : captionFor(state);
 
     setAttr(svg, 'data-state', state.kind);
     setAttr(svg, 'data-sync', p.sync ? 'on' : 'off');
     setText(readout, text);
     setText(caption, cap);
-    const label = [hasValue ? formatOffset(p.offsetMs) : TEXT_NONE, p.sync ? 'SYNC オン' : '', cap].filter(Boolean).join('。');
+    const label = [hasValue ? formatOffset(p.offsetMs) : none, p.sync ? 'SYNC オン' : '', cap].filter(Boolean).join('。');
     setAttr(svg, 'aria-label', `ずれ表示（Aに対するB）：${label}`);
     setText(title, `ずれ表示（Aに対するB）：${label}`);
     setAttr(syncG, 'visibility', p.sync ? 'visible' : 'hidden');

@@ -7,8 +7,8 @@ import { mountSlider } from './slider';
 
 export interface DeckPanelProps {
   deck: DeckId;
-  status: DeckState['status'];   // 'ready' 以外では再生・CUE・ナッジ・ピッチを使えなくする
-  progress?: number;             // 'analyzing' のときの 0〜1（任意）
+  status: DeckState['status'];   // 'ready'・'analyzing'（曲が読み込めていて音を鳴らせる）では再生・CUE・ナッジ・ピッチを使える。それ以外は使えない
+  progress?: number;             // 解析の進み具合 0〜1。解析は再生と並行して進む。1 未満なら「解析中 42%」と出す（status には頼らない）
   error?: string;                // 'error' のときの文
   title: string | null;
   artist?: string | null;
@@ -55,6 +55,17 @@ export function formatRemaining(sec: number | null): string {
   return `${MINUS}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** 音を鳴らせる状態か。解析は再生と並行して進むので、解析中でも操作できる */
+export function isPlayable(status: DeckState['status']): boolean {
+  return status === 'ready' || status === 'analyzing';
+}
+
+/** 曲名の下の一行。解析中は進み具合（progress だけで決める。status が analyzing で progress がなければ「解析中…」） */
+export function analysisLabel(status: DeckState['status'], progress: number | undefined): string | null {
+  if (progress !== undefined && Number.isFinite(progress) && progress < 1) return `解析中 ${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`;
+  return status === 'analyzing' && progress === undefined ? '解析中…' : null;
+}
+
 // ---- 部品 ----
 type Attrs = Record<string, string>;
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, attrs?: Attrs, text?: string): HTMLElementTagNameMap[K] {
@@ -94,7 +105,7 @@ export function mountDeckPanel(el: HTMLElement, callbacks: DeckPanelCallbacks): 
   const pitch = h('div', 'deck-pitch');
   const pitchRow = h('div', 'row');
   const readout = h('span', 'readout');
-  pitchRow.append(h('span', 'cap', undefined, 'PITCH（ダブルクリックか0キーで0%）'), readout);
+  pitchRow.append(h('span', 'cap', undefined, 'ピッチ（ダブルクリックで0%に戻す）'), readout);
   const sliderHost = h('div');
   pitch.append(pitchRow, sliderHost);
 
@@ -106,7 +117,7 @@ export function mountDeckPanel(el: HTMLElement, callbacks: DeckPanelCallbacks): 
   const keylockBtnWrap = h('div', 'seg');
   const keylockBtn = h('button', '', { type: 'button' }, 'キーロック');
   keylockBtnWrap.append(keylockBtn);
-  opts.append(h('span', 'cap', undefined, '幅'), rangeSeg, h('span', 'gap'), keylockBtnWrap);
+  opts.append(h('span', 'cap', undefined, 'ピッチの幅'), rangeSeg, h('span', 'gap'), keylockBtnWrap);
 
   root.append(stats, transport, pitch, opts);
   el.append(root);
@@ -163,7 +174,7 @@ export function mountDeckPanel(el: HTMLElement, callbacks: DeckPanelCallbacks): 
   return {
     update(p) {
       props = p;
-      const ready = p.status === 'ready';
+      const playable = isPlayable(p.status);
       root.dataset.deck = p.deck;
       chip.dataset.deck = p.deck;
       chip.textContent = `${p.deck === 'A' ? '●' : '◆'} ${p.deck}`;
@@ -176,15 +187,17 @@ export function mountDeckPanel(el: HTMLElement, callbacks: DeckPanelCallbacks): 
       switch (p.status) {
         case 'empty': name = '曲をここにドロップ'; sub = 'またはクリックして選ぶ'; break;
         case 'loading': name = '読み込み中…'; break;
-        case 'analyzing': name = p.title ?? '解析中…'; sub = `解析中${p.progress !== undefined ? ` ${Math.round(p.progress * 100)}%` : '…'}`; break;
         case 'error': name = p.error ?? '読み込めませんでした'; sub = 'ほかのファイルをドロップできます'; break;
-        default: name = p.title ?? '(無題)'; sub = p.artist ?? '';
+        default: {   // ready・analyzing
+          name = p.title ?? (p.status === 'analyzing' ? '解析中…' : '(無題)');
+          sub = analysisLabel(p.status, p.progress) ?? p.artist ?? '';
+        }
       }
       nameEl.textContent = name;
       subEl.textContent = sub;
       subEl.hidden = sub === '';
 
-      remainVal.textContent = ready ? formatRemaining(p.remainingSec) : formatRemaining(null);
+      remainVal.textContent = playable ? formatRemaining(p.remainingSec) : formatRemaining(null);
       bpmVal.textContent = p.bpm === null ? '—' : p.bpm.toFixed(1);
       keyVal.textContent = p.key ?? '—';
       energyVal.textContent = p.energy === null ? '—' : String(p.energy);
@@ -192,18 +205,18 @@ export function mountDeckPanel(el: HTMLElement, callbacks: DeckPanelCallbacks): 
       playBtn.replaceChildren(h('span', `ico ${p.playing ? 'ico-pause' : 'ico-play'}`, { 'aria-hidden': 'true' }), p.playing ? '一時停止' : '再生');
       playBtn.setAttribute('aria-pressed', String(p.playing));
       playBtn.setAttribute('aria-label', p.playing ? '一時停止' : '再生');
-      playBtn.disabled = !ready;
-      cueBtn.disabled = !ready;
-      nudgeBack.disabled = !ready;
-      nudgeFwd.disabled = !ready;
-      if (!ready) releases.forEach((r) => r());
+      playBtn.disabled = !playable;
+      cueBtn.disabled = !playable;
+      nudgeBack.disabled = !playable;
+      nudgeFwd.disabled = !playable;
+      if (!playable) releases.forEach((r) => r());
 
       const text = formatPitch(p.pitchPct, p.bpm);
       readout.textContent = text;
       slider.update({
         value: p.pitchPct, min: -p.pitchRangePct, max: p.pitchRangePct,
         step: 0.01, coarseStep: 0.1, pageStep: 1, tick: 0, resetValue: 0,
-        ariaLabel: `デッキ ${p.deck} のピッチ`, valueText: text, disabled: !ready,
+        ariaLabel: `デッキ ${p.deck} のピッチ`, valueText: text, disabled: !playable,
       });
 
       r8.setAttribute('aria-checked', String(p.pitchRangePct === 8));

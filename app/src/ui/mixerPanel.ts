@@ -51,7 +51,8 @@ export function mountMixerPanel(el: HTMLElement, callbacks: MixerPanelCallbacks)
   // 見出し：A ｜ EQの種類 ｜ B
   const chip = (d: DeckId) => { const c = h('span', 'deck-chip', { 'data-deck': d, 'aria-label': `デッキ ${d}` }, `${d === 'A' ? '●' : '◆'} ${d}`); const w = h('div', 'head'); w.append(c); return w; };
   const kindSeg = h('div', 'seg', { role: 'radiogroup', 'aria-label': 'EQの種類' });
-  const kIso = h('button', '', { type: 'button', role: 'radio', 'aria-label': 'アイソレーター型（帯域ごとに音量を上げ下げ。絞りきると消える）', title: 'アイソレーター型' }, 'アイソ');
+  const kIso = h('button', '', { type: 'button', role: 'radio', 'aria-label': 'アイソレーター型（帯域ごとに音量を上げ下げ。絞りきると消える）', title: 'アイソレーター型' });
+  kIso.append(h('span', 'long', undefined, 'アイソレーター'), h('span', 'short', { 'aria-hidden': 'true' }, '帯域'));   // 狭いときは「帯域」（CSS で切り替え）
   const kEq = h('button', '', { type: 'button', role: 'radio', 'aria-label': 'EQ型（ブースト／カットのフィルター）', title: 'EQ型' }, 'EQ');
   kindSeg.append(kIso, kEq);
   kIso.addEventListener('click', () => callbacks.onEqKind('isolator'));

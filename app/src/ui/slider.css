@@ -1,8 +1,9 @@
 /* 1点スライダー（anthropic-skills:single-point-slider の定義）＋ デッキ／ミキサーのパネルの見た目（U-1）。
-   色は tokens.css の変数から取る。--rule＝トラックの線、--paper＝つまみの縁、--ink＝つまみ。 */
+   色は tokens.css の変数から取る。--ink-soft と --paper の混色＝トラックの線、--paper＝つまみの縁、--ink＝つまみ。
+   トラックは --rule（罫線色）だと背景とのコントラストが約1.3:1 しかなく見えにくいので、--ink-soft を80%混ぜて約3.4:1 にする（tokens には足さない）。 */
 
 /* ---------- 1点スライダー ---------- */
-.seek-wrap { position: relative; height: 28px; width: 100%; }
+.seek-wrap { position: relative; height: 28px; width: 100%; --seek-track: color-mix(in srgb, var(--ink-soft) 80%, var(--paper)); }
 .seek {
   -webkit-appearance: none; appearance: none; background: transparent;
   position: relative; display: block; width: 100%; height: 28px; margin: 0; padding: 0; cursor: ew-resize;
@@ -11,8 +12,8 @@
 .seek-wrap:has(> .seek:disabled) { opacity: .4; }   /* 目盛りごと薄くする（つまみが目盛りを透かさない） */
 .seek:focus { outline: none; }
 /* トラック：端から端まで同じ色・同じ太さの1本（つまみの左右で同じ。塗りなし） */
-.seek::-webkit-slider-runnable-track { height: 2px; background: var(--rule); border-radius: 1px; }
-.seek::-moz-range-track { height: 2px; background: var(--rule); border-radius: 1px; }
+.seek::-webkit-slider-runnable-track { height: 2px; background: var(--seek-track); border-radius: 1px; }
+.seek::-moz-range-track { height: 2px; background: var(--seek-track); border-radius: 1px; }
 .seek::-moz-range-progress { background: transparent; }
 /* つまみ：直径20px。背景色の縁3px＋外側の細い輪で、トラックからくっきり浮かせる */
 .seek::-webkit-slider-thumb {
@@ -100,14 +101,21 @@
 .deck-opts .cap { font: 11px var(--font-mono); color: var(--ink-soft); }
 
 /* ---------- ミキサーのパネル ---------- */
-.mixer-panel { padding: 10px 14px 12px; min-width: 340px; }
-.mixer-grid { display: grid; grid-template-columns: 1fr 104px 1fr; column-gap: 12px; row-gap: 0; align-items: center; }
+.mixer-panel { padding: 10px 14px 12px; min-width: 340px; container-type: inline-size; }
+.mixer-grid { display: grid; grid-template-columns: 1fr minmax(104px, max-content) 1fr; column-gap: 12px; row-gap: 0; align-items: center; }
 .mixer-grid .head { display: flex; justify-content: center; align-items: center; height: 30px; }
 .mixer-grid .band { text-align: center; font: 11px var(--font-mono); color: var(--ink-soft); }
 .mixer-grid .sep { grid-column: 1 / -1; height: 1px; background: var(--rule); margin: 3px 0; }
 .mixer-xf { display: grid; grid-template-columns: auto 1fr auto; column-gap: 10px; align-items: center; margin-top: 2px; }
 .mixer-xf .deck-name { font: 600 13px var(--font-mono); }
 .mixer-panel > .sep { height: 1px; background: var(--rule); margin: 6px 0 4px; }
+
+/* EQ の種類：「アイソレーター」は長いので、パネルが狭いとき（内側の幅 432px 未満）は「帯域」にする（aria-label は正式名のまま） */
+.mixer-panel .seg .short { display: none; }
+@container (max-width: 431px) {
+  .mixer-panel .seg .long { display: none; }
+  .mixer-panel .seg .short { display: inline; }
+}
 
 /* 再生／一時停止のアイコン（書体に頼らず CSS で描く） */
 .ico { display: inline-block; vertical-align: -1px; margin-right: 6px; }

@@ -36,9 +36,9 @@ export const tests = {
     const { page, errors } = await ctx.open('/gallery.html');
     await page.waitForSelector('figure[data-case] svg[data-part="offset-meter"]');
     const ids = await page.$$eval('section[data-gallery="meter"] figure[data-case]', (els) => els.map((e) => e.dataset.case));
-    assert.deepEqual(ids, ['flowing', 'steady', 'aligned', 'early', 'none']);
+    assert.deepEqual(ids, ['flowing', 'flowing-early', 'steady', 'aligned', 'early', 'none', 'none-b', 'none-a']);
 
-    const [flowing, steady, aligned, early, none] = await Promise.all(ids.map((id) => readCase(page, id)));
+    const [flowing, flowingEarly, steady, aligned, early, none, noneB, noneA] = await Promise.all(ids.map((id) => readCase(page, id)));
     const spread = (c) => Math.max(...c.trail.map((t) => t.x)) - Math.min(...c.trail.map((t) => t.x));
     const half = (c) => (c.lineRight - c.lineLeft) / 2;
 
@@ -52,15 +52,21 @@ export const tests = {
     }
     assert.ok(spread(flowing) > half(flowing) * 0.5, `流れている点は線の上に散らばる（幅 ${spread(flowing).toFixed(0)}px）`);
     assert.ok(flowing.bx > flowing.trail[7].x, 'いまの B は履歴の先頭の先');
-    assert.match(flowing.caption, /右へ流れている：テンポが違う/);
+    assert.equal(flowing.caption, 'Bがだんだん遅れていく → Bのピッチを少し上げる');
+
+    // ①' 左へ流れている：Bがだんだん先に行く → ピッチを少し下げる
+    assert.equal(flowingEarly.state, 'flowing');
+    assert.equal(flowingEarly.readout.trim(), 'B − 80ms 先行');
+    for (let i = 1; i < 8; i++) assert.ok(flowingEarly.trail[i].x < flowingEarly.trail[i - 1].x, `流れ：${i} 番目が左へ進む`);
+    assert.equal(flowingEarly.caption, 'Bがだんだん先に行く → Bのピッチを少し下げる');
 
     // ② 止まって外れている：履歴は同じ場所に重なる。B は中央から右へ外れている（+46ms ÷ 476ms × 線の幅）
     assert.equal(steady.state, 'steady');
-    assert.equal(steady.readout, 'B  +46ms 遅れ'); // 4桁に右揃え（値が変わっても ms の位置が動かない）
+    assert.equal(steady.readout, 'B + 46ms 遅れ'); // 符号のあとで桁をそろえる（値が変わっても ms の位置が動かず、B と符号の間は空かない）
     assert.ok(spread(steady) < half(steady) * 0.15, `止まっている点は重なる（幅 ${spread(steady).toFixed(1)}px）`);
     const expectDx = (46 / 476) * (steady.lineRight - steady.lineLeft);
     assert.ok(Math.abs(steady.bx - steady.ax - expectDx) < 2, `B は中央から ${expectDx.toFixed(1)}px 右（実測 ${(steady.bx - steady.ax).toFixed(1)}）`);
-    assert.match(steady.caption, /止まって外れている：位相がずれている/);
+    assert.equal(steady.caption, '拍の頭がずれている（ナッジで直す）');
 
     // ③ 中央：A と B が重なる。「ずれなし」
     assert.equal(aligned.state, 'aligned');
@@ -68,21 +74,27 @@ export const tests = {
     assert.ok(Math.abs(aligned.bx - aligned.ax) < 1, 'B は A の真上');
 
     // 先行＋SYNC：左へ。SYNC の印が出る。ほかの図では出ない
-    assert.equal(early.readout, 'B  −12ms 先行');
+    assert.equal(early.readout, 'B − 12ms 先行');
     assert.ok(early.bx < early.ax);
     assert.equal(early.sync, 'on');
     assert.equal(early.syncVisible, true);
-    for (const c of [flowing, steady, aligned, none]) assert.equal(c.syncVisible, false);
+    for (const c of [flowing, flowingEarly, steady, aligned, none, noneB, noneA]) assert.equal(c.syncVisible, false);
 
     // 値なし：B も履歴も出ない。文言
     assert.equal(none.state, 'none');
-    assert.equal(none.readout.trim(), '拍の情報がありません');
-    assert.equal(none.bx, null);
-    assert.equal(none.bTagVisible, false);
-    assert.equal(none.trail.length, 0);
+    assert.equal(none.readout.trim(), 'AとBを両方再生すると表示します');
+    assert.equal(noneB.readout.trim(), 'Bの曲に拍の情報がありません');
+    assert.equal(noneA.readout.trim(), 'Aの曲に拍の情報がありません');
+    for (const c of [none, noneB, noneA]) {
+      assert.equal(c.state, 'none');
+      assert.equal(c.bx, null);
+      assert.equal(c.bTagVisible, false);
+      assert.equal(c.trail.length, 0);
+      assert.ok(c.aria.includes(c.readout.trim()), '読み上げにも理由が入る');
+    }
 
     // 図は A が線の中央
-    for (const c of [flowing, steady, aligned, early, none]) {
+    for (const c of [flowing, flowingEarly, steady, aligned, early, none, noneB, noneA]) {
       assert.ok(Math.abs(c.ax - (c.lineLeft + c.lineRight) / 2) < 1, 'A は中央に固定');
       assert.ok(c.aria.startsWith('ずれ表示（Aに対するB）'), 'aria-label');
     }
@@ -118,7 +130,7 @@ export const tests = {
       for (let i = 0; i < 200; i++) m.update({ ...props, offsetMs: (i % 100) - 50, history: Array.from({ length: 12 }, (_, k) => ({ beat: i + k, ms: k })) });
       out.nodes2 = host.querySelectorAll('*').length;
       // null → 戻る
-      m.update({ offsetMs: null, beatMs: 500, history: props.history, sync: true });
+      m.update({ offsetMs: null, beatMs: 500, history: props.history, sync: true, noneReason: 'b-no-grid' });
       out.nullText = host.querySelector('[data-part="readout"]').textContent;
       out.nullB = host.querySelector('[data-part="b-dot"]').getAttribute('visibility');
       m.update(props);
@@ -129,10 +141,10 @@ export const tests = {
       host.remove();
       return out;
     });
-    assert.equal(r.initial, '拍の情報がありません');
+    assert.equal(r.initial, 'ずれを表示できません');
     assert.equal(r.mutationsSame, 0, '同じ props で DOM が書き換わった');
     assert.equal(r.nodes2, r.nodes1, '更新で要素が増えた');
-    assert.equal(r.nullText, '拍の情報がありません');
+    assert.equal(r.nullText, 'Bの曲に拍の情報がありません');
     assert.equal(r.nullB, 'hidden');
     assert.equal(r.backB, 'visible');
     assert.equal(r.afterDestroy, 0);

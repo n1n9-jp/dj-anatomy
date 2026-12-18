@@ -18,10 +18,12 @@ import { createActions, createInitialState, type LoadResult } from './state/acti
 import { createAutoSync, type Follow, type SyncView } from './state/autoSync';
 import { createSetLog } from './state/setlog';
 import { createStore } from './state/store';
+import { planTempo } from './state/sync';
 import { beatLengthAt, beatPhase, viewBarLines } from './track/grid';
 import { isAbortError, loadTrack } from './track/load';
 import type { AppState, DebugApi, DeckId, Grid, Ms, Sec, Track } from './types';
-import { mountDeckPanel, type DeckPanelProps } from './ui/deckPanel';
+import { mountDeckPanel, isPlayable, type DeckPanelProps } from './ui/deckPanel';
+import { createGuide, type GuideObs } from './ui/guide';
 import type { UiHandle } from './ui/handle';
 import { mountMixerPanel, type MixerPanelProps } from './ui/mixerPanel';
 import { mountOffsetMeter, type OffsetHistoryPoint, type OffsetMeterProps, type OffsetNoneReason } from './ui/offsetMeter';
@@ -224,8 +226,12 @@ async function boot(): Promise<DebugApi> {
   hRight.append(setLabel, hClock, bpmWrap);
   const syncHost = h('div', 'sync-host');
   const hRightWrap = h('div', 'app-right');
-  hRightWrap.append(syncHost, hRight);
-  header.append(hTitle, hRightWrap);
+  // 使い方の手順（ui/guide.ts）：帯はヘッダの中ほど、「使い方」ボタンは合わせ方の左
+  const guideStripHost = h('div', 'guide-host');
+  const guideButtonHost = h('div', 'guide-button-host');
+  hRightWrap.append(guideButtonHost, syncHost, hRight);
+  header.append(hTitle, guideStripHost, hRightWrap);
+  const guide = createGuide({ strip: guideStripHost, button: guideButtonHost });
 
   // 寄り：A の波形、ずれ表示、B の波形（A が上、B が下。設計書 3.1）
   zoom.classList.add('zoom');
@@ -290,13 +296,15 @@ async function boot(): Promise<DebugApi> {
   say(defaultHint);
 
   // ---- 自動合わせ（設計書 3.7）----
+  /** 手動で「合いました」（ずれ ±10ms 以内を 8拍）が出た回数。使い方の手順（nudgeB）が、autoSync の判定をそのまま使うための数え */
+  let manualMatches = 0;
   const sync = createAutoSync({
     store, actions,
     positionAt: (d, t) => engines[d].positionAt(t),
     audioNow: () => clock.ctx.currentTime,
     gridOf: (s, d) => usableGrid(trackOf(s, d)),
     durationOf: (s, d) => trackOf(s, d)?.meta.durationSec ?? 0,
-    say,
+    say: (text, warn) => { say(text, warn); if (!warn && text.startsWith('合いました')) manualMatches++; },
     onEntryScheduled: (d, delay) => { entryDelay[d] = delay; },
     entryLead: LEAD_START + 0.1,                     // 頭出しの先読み 0.15 秒＋エンジンの順番待ちの余裕
     followLead: LEAD_CHANGE + 0.03,
@@ -496,6 +504,26 @@ async function boot(): Promise<DebugApi> {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // 使い方の手順に渡す、いまの状態
+
+  /** 手動のピッチの手順の「答え」：A を基準にした B のピッチ（自動がするはずの値）。求められなければ null */
+  function guideObs(s: AppState): GuideObs {
+    const range = s.decks.B.pitchRangePct === 16 ? 0.16 : 0.08;
+    const tempo = planTempo({ grid: usableGrid(trackOf(s, 'A')), rate: s.decks.A.rate }, { grid: usableGrid(trackOf(s, 'B')) }, range);
+    return {
+      mode: sync.mode(),
+      loaded: { A: isPlayable(s.decks.A.status), B: isPlayable(s.decks.B.status) },
+      playing: { A: s.decks.A.playing, B: s.decks.B.playing },
+      bWaiting: sync.follow('B')?.state === 'waiting',
+      xf: s.mixer.xf,
+      lowA: s.mixer.eq.A[0],
+      pitchPctB: (s.decks.B.rate - 1) * 100,
+      pitchTargetPct: tempo.ok ? tempo.pitchPct : null,
+      manualMatches,
+    };
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // 毎フレーム
 
   const perf: FramePerf = { frames: [], draws: [], works: [] };
@@ -570,6 +598,8 @@ async function boot(): Promise<DebugApi> {
     };
     meter.update(mp);
     sync.noteHistory(o.ms === null ? [] : history, s.decks.A.playing && s.decks.B.playing);
+
+    guide.update(guideObs(s));
 
     // パネル・ヘッダ（変わったときだけ DOM に触る）
     if (panelsDirty || s.decks.A.playing || s.decks.B.playing) { renderPanels(s, pos, view); panelsDirty = false; }

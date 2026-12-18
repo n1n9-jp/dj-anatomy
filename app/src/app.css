@@ -57,3 +57,8 @@
   position: absolute; left: 6px; transform: translateY(-100%); padding: 1px 8px; border: 1.5px solid var(--ink); border-radius: 10px;
   font: 600 12px var(--font-mono); white-space: nowrap; background: var(--paper); color: var(--ink);
 }
+
+/* ---- 使い方の手順（ui/guide.ts、見た目は ui/guide.css。設計書 3.1 の枠の高さは変えない：ヘッダの中ほどに置く）---- */
+.app-title, .app-right { flex: none; }
+.guide-host { flex: 1 1 0; min-width: 0; margin: 0 16px; display: flex; justify-content: center; }
+.guide-button-host { margin-right: 14px; }

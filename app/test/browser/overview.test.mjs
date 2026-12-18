@@ -181,4 +181,50 @@ export const dragTests = {
     assert.deepEqual(errors, []);
   },
 };
+// ---- H-1：枠が見出し（「引き」「● 追従中」「追従に戻す」）に重ならない ----
+/** 見出しの文字・ボタンの外接の箱と、枠（線の太さを含む）が重なっていないか。重なりの高さと幅（px）を返す */
+async function headFrameOverlap(page, root) {
+  return page.evaluate((root) => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+    const els = [...document.querySelectorAll(`${root} .dj-overview__head b, ${root} .dj-overview__follow > *`)].filter((e) => !e.hidden && e.getBoundingClientRect().width > 0);
+    const head = els.map(box).reduce((a, r) => ({ l: Math.min(a.l, r.l), t: Math.min(a.t, r.t), r: Math.max(a.r, r.r), b: Math.max(a.b, r.b) }));
+    const fb = document.querySelector(`${root} .dj-overview__framebox`);
+    const sw = Number(fb.getAttribute('stroke-width')) || 0;
+    const f = box(fb);
+    f.l -= sw / 2; f.t -= sw / 2; f.r += sw / 2; f.b += sw / 2;
+    return {
+      w: Math.max(0, Math.min(head.r, f.r) - Math.max(head.l, f.l)),
+      h: Math.max(0, Math.min(head.b, f.b) - Math.max(head.t, f.t)),
+      headBottom: head.b, frameTop: f.t,
+    };
+  }, root);
+}
+
+export const headTests = {
+  'H-1 枠は見出しに重ならない：枠が左端にあるとき（曲がない）も、追従中と「追従に戻す」のどちらでも': async (ctx) => {
+    const { page, errors } = await ctx.open('/gallery.html', { viewport: { width: 1100, height: 900 } });
+    // 枠が左端（見出しの真下）にある：セットの始まり。view の左は負でもよい（アプリの起動直後と同じ）
+    for (const following of [true, false]) {
+      await page.evaluate(() => document.getElementById('probe')?.remove());
+      await mountProbe(page, { following, view: { fromSec: -8, toSec: 8 } });
+      const o = await headFrameOverlap(page, '#probe');
+      assert.equal(o.h, 0, `following=${following}：枠と見出しが ${o.h}px 重なっている（見出しの下端 ${o.headBottom}、枠の上端 ${o.frameTop}）`);
+    }
+    assert.deepEqual(errors, []);
+  },
+
+  'H-1 枠は見出しに重ならない：アプリの起動直後（1440×900 と 1280×800）': async (ctx) => {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
+      const { page, errors } = await ctx.open('/index.html?test', { viewport });
+      await page.evaluate(() => window.__dj.ready);
+      await page.waitForFunction(() => document.querySelector('[data-region="overview"] .dj-overview__framebox')?.getAttribute('width'));
+      const o = await headFrameOverlap(page, '[data-region="overview"]');
+      assert.equal(o.h, 0, `${viewport.width}×${viewport.height}：枠と見出しが ${o.h}px 重なっている（見出しの下端 ${o.headBottom}、枠の上端 ${o.frameTop}）`);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  },
+};
+Object.assign(tests, headTests);
+
 Object.assign(tests, dragTests);

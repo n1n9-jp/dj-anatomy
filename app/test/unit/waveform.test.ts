@@ -108,7 +108,7 @@ describe('computeBars：小節の区切り', () => {
     const amps = [0.8, 0.2, 0.5];
     const sig = steps(bounds, amps, beats[12]! + 0.5);
     const bars = computeBars([sig], SR, beats, 0);
-    expect(bars.map((b) => b.bar)).toEqual([1, 2, 3]);
+    expect(bars.map((b) => b.bar)).toEqual([0, 1, 2]);
     expect(bars.map((b) => b.startSec)).toEqual([beats[0], beats[4], beats[8]]);
     bars.forEach((b, i) => {
       // 正弦波の RMS は A/√2。境目が数 ms ずれればこの誤差（0.1%）を超える（下のテストで 20ms のずれは約0.5%になることを確かめる）
@@ -129,11 +129,11 @@ describe('computeBars：小節の区切り', () => {
     expect(b2!.rms).toBeLessThan((0.8 / Math.SQRT2) * 0.997);             // 20ms 早いと 0.2 が混ざる（≈ −0.5%）
   });
 
-  it('downbeatIndex：それより前の拍は小節にならず、番号は downbeat から 1', () => {
+  it('downbeatIndex：それより前の拍は小節にならず、番号は downbeat から 0', () => {
     const beats = beatsOf(Array(12).fill(0.5), 0);                      // 13拍
     const sig = steps([0, 1.0, 3.0, 5.0], [0.1, 0.7, 0.3], 6);          // 1.0秒〜 が1小節目（拍2〜）
     const bars = computeBars([sig], SR, beats, 2);
-    expect(bars.map((b) => [b.bar, b.startSec])).toEqual([[1, 1.0], [2, 3.0], [3, 5.0]].slice(0, 2));   // 拍2〜6、6〜10。10〜14 は拍が足りない
+    expect(bars.map((b) => [b.bar, b.startSec])).toEqual([[0, 1.0], [1, 3.0]]);   // 拍2〜6、6〜10。10〜14 は拍が足りない
     expect(bars[0]!.rms).toBeCloseTo(0.7 / Math.SQRT2, 2);
     expect(bars[1]!.rms).toBeCloseTo(0.3 / Math.SQRT2, 2);
   });
@@ -157,14 +157,14 @@ describe('computeBars：小節の区切り', () => {
     // 拍は -0.5秒から 0.5秒刻み。小節1＝-0.5〜1.5（範囲内 1.5秒＝75%）、小節2＝1.5〜3.5
     const beats = beatsOf(Array(8).fill(0.5), -0.5);
     const bars = computeBars([sine(1000, 0.5, 3.5)], SR, beats, 0);
-    expect(bars.map((b) => [b.bar, b.startSec])).toEqual([[1, -0.5], [2, 1.5]]);
+    expect(bars.map((b) => [b.bar, b.startSec])).toEqual([[0, -0.5], [1, 1.5]]);
     expect(bars[0]!.rms).toBeCloseTo(0.5 / Math.SQRT2, 2);           // 範囲内だけで平均している
-    // 小節1＝-1.5〜0.5（範囲内 25%）は出さず、小節2が bar:2 のまま
+    // 小節1＝-1.5〜0.5（範囲内 25%）は出さず、小節1（0 始まり）が bar:1 のまま
     const bars2 = computeBars([sine(1000, 0.5, 4)], SR, beatsOf(Array(8).fill(0.5), -1.5), 0);
-    expect(bars2.map((b) => b.bar)).toEqual([2]);
+    expect(bars2.map((b) => b.bar)).toEqual([1]);
     // 終わりのはみ出し：曲が 3秒で、小節2＝2.0〜4.0（範囲内 50%）は出し、小節3＝4.0〜 は出さない
     const bars3 = computeBars([sine(1000, 0.5, 3)], SR, beatsOf(Array(12).fill(0.5), 0), 0);
-    expect(bars3.map((b) => b.bar)).toEqual([1, 2]);
+    expect(bars3.map((b) => b.bar)).toEqual([0, 1]);
   });
 
   it('flux：音が変わらない小節は小さく、拍ごとに音が鳴る小節は大きい', () => {

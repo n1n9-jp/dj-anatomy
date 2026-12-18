@@ -1,14 +1,15 @@
 // gallery.html の「波形」の節。合成の Waveform で、波形の部品をいろいろな状態で並べる。
 // 合成データの生成関数は test/browser/waveform.test.mjs からも使う（track/grid.ts には依存しない）。
 import type { DriftSegment, Waveform } from '../types';
-import { mountWaveformView, type BarLine, type WaveformViewProps } from '../ui/waveformView';
+import { mountWaveformView, type WaveBarLine, type WaveformViewProps } from '../ui/waveformView';
 
 export interface SyntheticTrack {
   waveform: Waveform;
   /** 4分音符の拍の時刻（秒）。1拍目は firstBeatSec */
   beats: Float64Array;
-  /** 4拍ごとの小節線。bar は 1 始まり。level は (bar-1) が 32／16／8 の倍数ならそれ、でなければ 1 */
-  bars: BarLine[];
+  /** 4拍ごとの小節線。bar は内部の基準（1拍目の小節が 0）。level は bar が 32／16／8 の倍数ならそれ、でなければ 1
+   *  （track/grid.ts の viewBarLines と同じ規則。画面の番号は bar+1 なので「1」「33」） */
+  bars: WaveBarLine[];
   durationSec: number;
 }
 
@@ -42,10 +43,9 @@ export function makeSyntheticTrack(opts: { bpm?: number; durationSec?: number; p
   const nBeats = Math.floor((durationSec - first) / beatSec);
   const beats = new Float64Array(nBeats);
   for (let i = 0; i < nBeats; i++) beats[i] = first + i * beatSec;
-  const bars: BarLine[] = [];
-  for (let b = 0; b * 4 < nBeats; b++) {
-    const bar = b + 1;
-    bars.push({ sec: beats[b * 4], level: b % 32 === 0 ? 32 : b % 16 === 0 ? 16 : b % 8 === 0 ? 8 : 1, bar });
+  const bars: WaveBarLine[] = [];
+  for (let bar = 0; bar * 4 < nBeats; bar++) {
+    bars.push({ sec: beats[bar * 4], level: bar % 32 === 0 ? 32 : bar % 16 === 0 ? 16 : bar % 8 === 0 ? 8 : 1, bar });
   }
   return { waveform: { pointsPerSec: pps, low, mid, high }, beats, bars, durationSec };
 }

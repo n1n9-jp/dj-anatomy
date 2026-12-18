@@ -127,7 +127,7 @@ export const tests = {
       assert.ok(r.progress.length >= 3 && r.progress.every((v, k) => k === 0 || v > r.progress[k - 1]) && r.progress.at(-1) < 1);
       // downbeatIndex 1 → 拍1から4拍ずつ。4拍そろう小節だけ
       assert.equal(r.bars.length, Math.floor((info.beats - 1) / 4));
-      assert.deepEqual(r.bars.slice(0, 3).map((b) => b.bar), [1, 2, 3]);
+      assert.deepEqual(r.bars.slice(0, 3).map((b) => b.bar), [0, 1, 2]);
       assert.ok(Math.abs(r.bars[0].startSec - (0.12 + 60 / 124)) < 1e-9);
       // キック（低）が主役でハイハット（高）が小さい曲：どの小節でも low が high より大きい。flux は拍があるので正
       for (const b of r.bars) { assert.ok(b.low > b.high, `bar ${b.bar}: low ${b.low} high ${b.high}`); assert.ok(b.flux > 0); assert.ok(b.rms > 0.05 && b.rms < 1); }

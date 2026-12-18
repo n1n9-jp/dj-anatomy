@@ -33,7 +33,7 @@ describe('handleAnalyze', () => {
     expect(a.drift).toBeNull();
     expect(a.waveform.pointsPerSec).toBe(100);
     expect(a.waveform.mid.length).toBe(600);
-    expect(a.bars.map((b) => b.bar)).toEqual([1, 2, 3]);
+    expect(a.bars.map((b) => b.bar)).toEqual([0, 1, 2]);
   });
 
   it('beats が null でも result（bars は空）', () => {

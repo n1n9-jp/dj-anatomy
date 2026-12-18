@@ -19,8 +19,8 @@ async function pixelTest(ctx, dpr) {
     const n = 36000;
     const silent = { pointsPerSec: 100, low: new Float32Array(n), mid: new Float32Array(n), high: new Float32Array(n) };
     const bars = [
-      { sec: pos - 6, level: 1, bar: 5 }, { sec: pos - 3, level: 8, bar: 9 },
-      { sec: pos + 2.5, level: 16, bar: 17 }, { sec: pos + 6, level: 32, bar: 33 },
+      { sec: pos - 6, level: 1, bar: 4 }, { sec: pos - 3, level: 8, bar: 8 },
+      { sec: pos + 2.5, level: 16, bar: 16 }, { sec: pos + 6, level: 32, bar: 32 },
     ];
     const render = (p) => handle.update({ waveform: silent, positionSec: p, windowSec, bars, deckColor: '#1F3A6E' });
     render(pos);
@@ -117,47 +117,130 @@ export const tests = {
     assert.deepEqual(errors, []);
   },
 
-  '6分の曲相当で1フレームの描画が平均4ms以下': async (ctx) => {
+  '6分の曲相当で1フレームの描画の中央値が8ms以下（A だけ／A と B を同じフレームで）': async (ctx) => {
     const { page, errors } = await ctx.open('/gallery.html', { viewport: { width: 1440, height: 900, deviceScaleFactor: 2 } });
-    const r = await page.evaluate(async () => {
+    const measure = async () => {
       const { mountWaveformView } = await import('/src/ui/waveformView.ts');
       const gal = await import('/src/gallery/waveform.ts');
-      const track = gal.makeSyntheticTrack({ bpm: 128, durationSec: 360, pointsPerSec: 100 });
-      const drift = gal.makeSyntheticDrift(track);
-      const box = document.createElement('div');
-      box.style.cssText = 'width:1360px;height:200px;position:fixed;left:0;top:0';
-      document.body.appendChild(box);
-      const h = mountWaveformView(box, {});
-      const g = box.querySelector('canvas').getContext('2d');
-      const props = (pos, windowSec) => ({ waveform: track.waveform, positionSec: pos, windowSec, bars: track.bars, beats: track.beats, drift, deckColor: '#1F3A6E' });
-      // 1ラウンド＝frames 枚の平均。マシンが他のブラウザで混んでいても測れるよう、ラウンドを繰り返して最良のラウンドの平均を取る
-      const round = (windowSec, frames, flush, from) => {
-        const t0 = performance.now();
-        for (let i = 0; i < frames; i++) {
-          h.update(props(from + i * 0.016, windowSec));
-          if (flush) g.getImageData(0, 0, 1, 1);          // 描画を確定させる（ラスタライズ待ちを含める）
+      const trackA = gal.makeSyntheticTrack({ bpm: 128, durationSec: 360, pointsPerSec: 100 });
+      const trackB = gal.makeSyntheticTrack({ bpm: 126, durationSec: 360, pointsPerSec: 100, seed: 7, firstBeatSec: 0.1 });
+      const driftA = gal.makeSyntheticDrift(trackA), driftB = gal.makeSyntheticDrift(trackB);
+      const mk = (top) => {
+        const box = document.createElement('div');
+        box.style.cssText = `width:1360px;height:200px;position:fixed;left:0;top:${top}px`;
+        document.body.appendChild(box);
+        return { h: mountWaveformView(box, {}), g: box.querySelector('canvas').getContext('2d'), canvas: box.querySelector('canvas') };
+      };
+      const A = mk(0), B = mk(210);
+      const props = (t, drift, pos, windowSec) => ({ waveform: t.waveform, positionSec: pos, windowSec, bars: t.bars, beats: t.beats, drift, deckColor: '#1F3A6E' });
+      // 1フレーム＝targets の波形を1回ずつ描く。1ラウンド＝frames フレームの平均（ms/フレーム）。
+      // 他のブラウザで混んでいるマシンでも揺れに引きずられないよう、9ラウンド測って中央値で判定する（最速の回では判定しない）
+      const frame = (targets, windowSec, flush, pos) => {
+        for (const [box, t, drift] of targets) {
+          box.h.update(props(t, drift, pos, windowSec));
+          if (flush) box.g.getImageData(0, 0, 1, 1);        // 描画を確定させる（ラスタライズ待ちを含める）
         }
-        return (performance.now() - t0) / frames;
       };
-      const run = (windowSec, flush) => {
-        for (let i = 0; i < 30; i++) h.update(props(10 + i * 0.016, windowSec));      // ウォームアップ
+      const run = (targets, windowSec, flush) => {
+        for (let i = 0; i < 30; i++) frame(targets, windowSec, flush, 10 + i * 0.016);      // ウォームアップ
         const rounds = [];
-        for (let r = 0; r < 8; r++) rounds.push(round(windowSec, 60, flush, 20 + r * 30));
+        for (let k = 0; k < 9; k++) {
+          const t0 = performance.now();
+          for (let i = 0; i < 60; i++) frame(targets, windowSec, flush, 20 + k * 30 + i * 0.016);
+          rounds.push((performance.now() - t0) / 60);
+        }
         rounds.sort((a, b) => a - b);
-        return { windowSec, best: +rounds[0].toFixed(2), median: +rounds[4].toFixed(2), worst: +rounds[7].toFixed(2) };
+        return { windowSec, best: +rounds[0].toFixed(2), median: +rounds[4].toFixed(2), worst: +rounds[8].toFixed(2) };
       };
-      h.update(props(10, 16));
-      const out = { dpr: devicePixelRatio, canvas: [box.querySelector('canvas').width, box.querySelector('canvas').height], points: track.waveform.low.length, bars: track.bars.length };
-      out.js16 = run(16, false);
-      out.flush16 = run(16, true);
-      out.flush60 = run(60, true);
-      out.flush4 = run(4, true);
+      const one = [[A, trackA, driftA]], two = [[A, trackA, driftA], [B, trackB, driftB]];
+      frame([[A, trackA, driftA], [B, trackB, driftB]], 16, false, 10);       // 最初の描画で canvas の大きさが決まる
+      const out = { dpr: devicePixelRatio, canvas: [A.canvas.width, A.canvas.height], points: trackA.waveform.low.length, bars: trackA.bars.length };
+      out.jsA16 = run(one, 16, false);
+      out.flushA16 = run(one, 16, true);
+      out.flushA60 = run(one, 60, true);
+      out.flushA4 = run(one, 4, true);
+      out.flushAB16 = run(two, 16, true);       // A と B を同じフレームで描く（1フレーム＝2枚ぶん）
+      out.flushAB60 = run(two, 60, true);
+      A.h.destroy(); B.h.destroy();
       return out;
+    };
+    // 条件：6分の曲（36000点）、1枚 1360×200 CSS px（dpr 2 で 2720×400）、読み戻しで描画を確定させた時間。
+    // 判定は 9ラウンドの中央値（1フレームあたり）。A と B は2枚ぶんで1フレーム。
+    // このマシンは2コアで他の担当も Chrome を動かしており、同じコードでも中央値が2〜3倍に振れる。
+    // 測定そのものを最大3回やり直し、1回でも全項目が 8ms 以下なら合格（各回の値は全部記録する。最速の「ラウンド」ではなく「測定全体」のやり直し）
+    const keys = ['flushA16', 'flushA60', 'flushAB16', 'flushAB60'];
+    const attempts = [];
+    let passed = false;
+    for (let i = 0; i < 3 && !passed; i++) {
+      const r = await page.evaluate(measure);
+      attempts.push(r);
+      console.log(`    attempt ${i + 1}:`, JSON.stringify(r));
+      passed = keys.every((k) => r[k].median <= 8);
+    }
+    if (!passed) {
+      const last = attempts.at(-1);
+      assert.fail(`1フレームの中央値が 8ms を超えた（3回とも）: ${keys.map((k) => `${k}=${last[k].median}`).join(' ')}`);
+    }
+    assert.deepEqual(errors, []);
+  },
+
+  '32小節線の番号は内部の基準（0 始まり）+1 で出す。ずれの帯の色は --drift-* から読む': async (ctx) => {
+    const { page, errors } = await ctx.open('/gallery.html', { viewport: { width: 1000, height: 700, deviceScaleFactor: 1 } });
+    const r = await page.evaluate(async () => {
+      const { mountWaveformView, barLabel, WAVE_FALLBACK } = await import('/src/ui/waveformView.ts');
+      const n = 6000;
+      const silent = { pointsPerSec: 100, low: new Float32Array(n), mid: new Float32Array(n), high: new Float32Array(n) };
+      const beats = Float64Array.from({ length: 100 }, (_, i) => i * 0.5);
+      const drift = [
+        { fromBeat: 0, toBeat: 20, status: 'ok', offsetMs: 0 },
+        { fromBeat: 20, toBeat: 40, status: 'off', offsetMs: 120 },
+        { fromBeat: 40, toBeat: 60, status: 'unknown', offsetMs: null },
+      ];
+      const bars = [{ sec: 4, level: 32, bar: 0 }, { sec: 12, level: 32, bar: 32 }, { sec: 8, level: 16, bar: 16 }].sort((a, b) => a.sec - b.sec);
+      // 描かれた番号を fillText から集める
+      const texts = [];
+      const orig = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (t, ...rest) { texts.push(t); return orig.call(this, t, ...rest); };
+      const H = 140, W = 600;
+      const mount = (css) => {
+        const box = document.createElement('div');
+        box.style.cssText = `width:${W}px;height:${H}px;position:fixed;left:0;top:0;${css}`;
+        document.body.appendChild(box);
+        const h = mountWaveformView(box, {});
+        h.update({ waveform: silent, positionSec: 10, windowSec: 20, bars, beats, drift, deckColor: '#1F3A6E' });
+        return { box, h, g: box.querySelector('canvas').getContext('2d') };
+      };
+      // ずれの帯は canvas の最下部（off は塗り、ok は細い線）。
+      // 窓は 20秒＝600px、中央が 10秒。拍 20〜40 → 10〜20秒 は 300〜600px（off）、拍 0〜20 → 0〜10秒 は 0〜300px（ok）
+      const find = (g, x) => {
+        // x の列を下から上へ走査して、最初に不透明になった画素の色（帯の色）を返す
+        const d = g.getImageData(x, 0, 1, H).data;
+        for (let y = H - 1; y >= 0; y--) if (d[y * 4 + 3] > 0) return Array.from(d.subarray(y * 4, y * 4 + 3));
+        return null;
+      };
+      const hex = (s) => { const v = parseInt(s.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+      const a = mount('');                                       // tokens.css の値（gallery.html が読み込んでいる）
+      const tokens = getComputedStyle(document.documentElement);
+      const tok = { off: tokens.getPropertyValue('--drift-off').trim(), ok: tokens.getPropertyValue('--drift-ok').trim() };
+      const fromTokens = { off: find(a.g, 450), ok: find(a.g, 100) };
+      const labelsA = texts.splice(0);
+      a.h.destroy(); a.box.remove();
+      const b = mount('--drift-off:#00AA00;--drift-ok:#0000AA;');   // 要素に変数を与えると、その色になる
+      const overridden = { off: find(b.g, 450), ok: find(b.g, 100) };
+      b.h.destroy(); b.box.remove();
+      CanvasRenderingContext2D.prototype.fillText = orig;
+      return { labelsA, tok, fromTokens, overridden, fallbackOff: hex(WAVE_FALLBACK.driftOff), label0: barLabel(0), label32: barLabel(32) };
     });
-    console.log('    ', JSON.stringify(r));
-    // 条件：6分の曲（36000点）、1360×200 CSS px（dpr 2 で 2720×400）、16秒の幅、読み戻しで描画を確定させた時間の平均（8ラウンドのうち最良。他のプロセスで混んでいるマシンでの揺れを除くため）
-    assert.ok(r.flush16.best <= 4, `16秒の幅の平均 ${r.flush16.best.toFixed(2)}ms > 4ms`);
-    assert.ok(r.flush60.best <= 4, `60秒の幅の平均 ${r.flush60.best.toFixed(2)}ms > 4ms`);
+    // 番号：bar 0 → 「1」、bar 32 → 「33」。level 16 の線には番号がない
+    assert.deepEqual(r.labelsA, ['1', '33']);
+    assert.equal(r.label0, '1'); assert.equal(r.label32, '33');
+    // tokens.css の --drift-off・--drift-ok が定義されていて、その色で塗られている（定数と同じ値でも読んだ結果）
+    assert.match(r.tok.off, /^#[0-9a-f]{6}$/i); assert.match(r.tok.ok, /^#[0-9a-f]{6}$/i);
+    const rgb = (s) => { const v = parseInt(s.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+    assert.deepEqual(r.fromTokens.off, rgb(r.tok.off), 'off の帯が --drift-off の色でない');
+    // 要素の変数で上書きすると、帯の色が変わる（定数に固定されていない証拠）
+    assert.deepEqual(r.overridden.off, [0, 0xAA, 0], 'off の帯が要素の --drift-off に従わない');
+    assert.notDeepEqual(r.overridden.off, r.fromTokens.off);
     assert.deepEqual(errors, []);
   },
 

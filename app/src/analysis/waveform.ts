@@ -16,7 +16,8 @@
 //   振幅 A の正弦波なら ≈A。10ms の窓は 50Hz の半周期以上なので、50Hz 以上の音のピークは必ず窓に入る。
 //   ステレオは左右の平均（モノラル）にしてから解析する（位相が逆の成分は消えるが、DJ の音源では稀）。
 //
-// 【小節】beats[downbeatIndex+4k] 〜 beats[downbeatIndex+4k+4] が k+1 小節目（`bar` は 1 始まり）。
+// 【小節】beats[downbeatIndex+4k] 〜 beats[downbeatIndex+4k+4] が k 小節目（`bar` は 0 始まり）。
+//   番号の基準は track/grid.ts の barLines と同じ：downbeat（1小節目の1拍目）を含む小節が 0。画面に出すときだけ +1 する。
 //   ・4拍子の固定。拍の時刻がそのまま境目なので、テンポが揺れる曲でもずれない。
 //   ・downbeatIndex より前の拍（弱起）と、4拍そろわない終わりの端は小節にしない。
 //   ・曲の範囲 [0, 長さ] からはみ出す小節は、範囲内の長さが半分以上なら範囲内だけで計算し、
@@ -111,7 +112,7 @@ function checkInput(channels: Float32Array[], sampleRate: number): number {
   return len;
 }
 
-/** 解析する小節。start／end は samples（曲の範囲に切った値）。bar は 1 始まり */
+/** 解析する小節。start／end は samples（曲の範囲に切った値）。bar は 0 始まり（downbeat の小節が 0） */
 export interface BarSpan { bar: number; startSec: number; start: number; end: number }
 
 export function barSpans(beats: Float64Array | null, downbeatIndex: number, sampleRate: number, length: number): BarSpan[] {
@@ -125,7 +126,7 @@ export function barSpans(beats: Float64Array | null, downbeatIndex: number, samp
     const e = Math.min(length, Math.round(t1 * sampleRate));
     if (e <= s) continue;
     if ((e - s) < 0.5 * (t1 - t0) * sampleRate) continue;
-    spans.push({ bar: k + 1, startSec: t0, start: s, end: e });
+    spans.push({ bar: k, startSec: t0, start: s, end: e });
   }
   return spans;
 }

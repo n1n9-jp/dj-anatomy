@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NUDGE_AMOUNT, createActions, createInitialState, cuePositionOf } from '../../src/state/actions';
-import type { Actions, LoadedTrack } from '../../src/state/actions';
+import type { ActionEngine, Actions, LoadedTrack } from '../../src/state/actions';
 import { createSetLog } from '../../src/state/setlog';
 import { createStore } from '../../src/state/store';
 import type { AppState, DeckEngine, DeckId, EqKind, Grid, MikCue, Mixer, MixerChannel, Track, TrackAnalysis } from '../../src/types';
@@ -10,6 +10,7 @@ function fakeEngine(id: DeckId) {
   const calls: [string, ...unknown[]][] = [];
   const e = {
     id, output: {} as AudioNode, pos: 0 as number | null, failStart: false, failLoad: false,
+    held: null as null | ((t: number) => number | null),
     loadGate: null as null | Promise<void>, unloadGate: null as null | Promise<void>,
     async load(buf: AudioBuffer) { calls.push(['load', buf]); if (e.loadGate) await e.loadGate; if (e.failLoad) throw new Error('load ng'); },
     async unload() { calls.push(['unload']); if (e.unloadGate) await e.unloadGate; },
@@ -19,8 +20,11 @@ function fakeEngine(id: DeckId) {
     async setKeylock(on: boolean) { calls.push(['setKeylock', on]); },
     positionAt(t: number) { calls.push(['positionAt', t]); return e.pos; },
     rateAt() { return 1; },
+    // 止める時刻は now+0.12（本物の LEAD_CHANGE と同じ）。止まる位置は held があればそれ、なければ pos
+    stopTimeFor(at?: number) { calls.push(['stopTimeFor', at]); return (at ?? 0) + 0.12; },
+    heldPositionAt(t: number) { calls.push(['heldPositionAt', t]); return e.held ? e.held(t) : e.pos; },
   };
-  return Object.assign(e as unknown as DeckEngine, { calls, ctl: e });
+  return Object.assign(e as unknown as ActionEngine, { calls, ctl: e });
 }
 function fakeChannel() {
   const calls: [string, ...unknown[]][] = [];
@@ -93,7 +97,8 @@ async function loaded(s: S, d: DeckId = 'A', name = 'x') {
   await s.a.loadFile(d, file(name));
   s.engines[d].calls.length = 0; s.notified.mockClear(); s.mark();
 }
-const names = (calls: [string, ...unknown[]][]) => calls.filter(([n]) => n !== 'positionAt');
+const QUERIES = ['positionAt', 'heldPositionAt', 'stopTimeFor'];
+const names = (calls: [string, ...unknown[]][]) => calls.filter(([n]) => !QUERIES.includes(n as string));
 
 describe('初期状態・結線', () => {
   it('初期状態。set.events はログの配列と同じ、startedAt はログの値', () => {
@@ -419,19 +424,42 @@ describe('再生・停止・CUE', () => {
     expect(s.notified).toHaveBeenCalledTimes(1);          // 1操作＝通知1回
   });
 
-  it('停止：位置を読んで stop(t)、その位置で待機。次の再生はそこから', async () => {
+  it('停止：エンジンが止まる時刻 T を聞き、T の位置（エンジンの表）で待機して stop(T)。次の再生はそこから', async () => {
     const s = setup(); await loaded(s);
     s.a.setPlaying('A', true);
-    s.engines.A.ctl.pos = 42.5; s.setAudioNow(20); s.at(8);
+    // いま（20）の位置は 42.5 だが、エンジンが止まるのは 20.12 で、そこまで鳴る（位置 42.62）
+    s.engines.A.ctl.pos = 42.5; s.engines.A.ctl.held = (t) => 42.5 + (t - 20);
+    s.setAudioNow(20); s.at(8);
     s.engines.A.calls.length = 0;
     s.a.setPlaying('A', false);
     expect(s.st().decks.A.playing).toBe(false);
-    expect(s.engines.A.calls).toEqual([['positionAt', 20], ['stop', 20]]);
-    expect(s.a.parkedPosition('A')).toBe(42.5);
-    expect(s.ev()[1]).toEqual({ t: 8, type: 'stop', deck: 'A', value: 42.5 });
+    expect(s.engines.A.calls.map(([n, v]) => [n, typeof v === 'number' ? +v.toFixed(9) : v]))
+      .toEqual([['stopTimeFor', 20], ['heldPositionAt', 20.12], ['stop', 20.12]]);
+    expect(s.a.parkedPosition('A')).toBeCloseTo(42.62, 9);   // 見積もり（いまの位置 42.5）ではない
+    expect(s.ev()[1]!.value).toBeCloseTo(42.62, 9);
     s.engines.A.calls.length = 0;
     s.a.togglePlaying('A');
-    expect(names(s.engines.A.calls)).toEqual([['start', 42.5, undefined]]);
+    expect(names(s.engines.A.calls)).toEqual([['start', s.a.parkedPosition('A'), undefined]]);
+  });
+
+  it('停止：stop が終わったら、エンジンの表の T の位置で待機位置を確かめ直す（あとの再生・頭出しがあれば上書きしない）', async () => {
+    const s = setup(); await loaded(s);
+    s.a.setPlaying('A', true);
+    let base = 42.5;
+    s.engines.A.ctl.held = (t) => base + (t - 20);
+    s.setAudioNow(20);
+    s.a.setPlaying('A', false);
+    expect(s.a.parkedPosition('A')).toBeCloseTo(42.62, 9);
+    base = 42.4;                                  // 止める前に送ったナッジの解除などで、表の位置が少し変わった
+    await s.a.idle();
+    expect(s.a.parkedPosition('A')).toBeCloseTo(42.52, 9);
+    // 止めた直後に頭出し → 補正しない
+    s.a.setPlaying('A', true);
+    s.a.setPlaying('A', false);
+    s.a.cue('A');
+    base = 10;
+    await s.a.idle();
+    expect(s.a.parkedPosition('A')).toBe(0.3);
   });
 
   it('曲がない／読み込み中／すでにその状態なら何もしない', async () => {
@@ -536,7 +564,7 @@ describe('再生・停止・CUE', () => {
     expect(s.st().decks.A.playing).toBe(true);
     expect(s.a.endIfFinished('A', 300.02)).toBe(true);
     expect(s.st().decks.A.playing).toBe(false);
-    expect(s.engines.A.calls).toEqual([['stop', 50]]);
+    expect(names(s.engines.A.calls)).toEqual([['stop', 50.12]]);
     expect(s.ev()).toEqual([{ t: 9, type: 'stop', deck: 'A', value: 300 }]);
     expect(s.a.parkedPosition('A')).toBe(0.3);
     expect(s.a.endIfFinished('A', 301)).toBe(false);     // rAF から毎フレーム呼ばれても2回止めない

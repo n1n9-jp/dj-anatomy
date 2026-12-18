@@ -3,6 +3,7 @@
 //   S2：offsetMs（表示）と、書き出した音の実際のずれの差が ±3ms（docs/spikes/latency.md）
 //   K8：頭出しのアタックの誤差 ±1ms、K5：キーロックの切り替えで位置の変化 ±2.1ms（docs/spikes/keylock.md）
 //   メモリ：docs/specs/memory.md のテスト案 1〜3・6
+//   FIX-A：cheaper の出力側の遅延、一時停止→再開の重なり、at の予約、load の開け閉め、dispose
 import assert from 'node:assert/strict';
 
 export const timeout = 240000;
@@ -19,6 +20,15 @@ async function run(ctx, name, args = {}) {
   }, name, args);
   assert.deepEqual(errors, [], 'ページにエラー');
   return result;
+}
+
+/** 本実装の定数（deck.ts）をページの中で読む */
+async function deckConstants(ctx) {
+  const { page } = await ctx.open('/test/support/harness.html');
+  return page.evaluate(async () => {
+    const m = await import('/src/audio/deck.ts');
+    return { STRETCH_OUTPUT_LATENCY: m.STRETCH_OUTPUT_LATENCY, LEAD_CHANGE: m.LEAD_CHANGE, LEAD_START: m.LEAD_START, GATE_RAMP: m.GATE_RAMP };
+  });
 }
 
 /** 同じページで、複数の条件を順に測る */
@@ -93,11 +103,13 @@ export const tests = {
       const label = `拍${c.k}・T=${c.T ?? '省略'}・速度${c.rate ?? 1}`;
       worst = Math.max(worst, Math.abs(r.errMs));
       assert.ok(Math.abs(r.errMs) <= 1, `${label}：アタックの誤差 ${r.errMs}ms`);
-      assert.ok(r.peak >= 0.5, `${label}：頭の拍が欠けている（最初のクリックの大きさ ${r.peak}、元は0.8）`);
+      assert.ok(r.secondPeak > 0.5, `${label}：2つ目のクリックが小さい（${r.secondPeak}、元は0.8）`);
+      assert.ok(r.firstPeak >= 0.85 * r.secondPeak, `${label}：頭の拍が欠けている（最初のクリック ${r.firstPeak}、2つ目 ${r.secondPeak}）`);
       assert.equal(r.segInput, r.beatInput, `${label}：予約した入力位置が違う`);
-      if (c.atOmitted) assert.ok(r.when >= 0.1 - 1e-9, `${label}：at 省略時は now+0.1 以上（${r.when}）`);
+      if (c.atOmitted) assert.ok(r.when >= 0.15 - 1e-9, `${label}：at 省略時は now+LEAD_START（0.15）以上（${r.when}）`);
     });
-    log(`${results.length}条件、アタックの誤差の最大 ${f(worst, 3)}ms（at 省略時の頭出し：出力 ${f(results.at(-2).when, 3)}s）`);
+    const ratio = Math.min(...results.map((r) => r.firstPeak / r.secondPeak));
+    log(`${results.length}条件、アタックの誤差の最大 ${f(worst, 3)}ms、最初のクリック／2つ目の最小 ${f(ratio, 3)}（at 省略時の頭出し：出力 ${f(results.at(-2).when, 3)}s）`);
   },
 
   'K5：キーロックの切り替え（12回、速度 1.08・0.92）で、位置の変化が ±2.1ms 以内': async (ctx) => {
@@ -146,6 +158,9 @@ export const tests = {
     assert.ok(r.playing660.R660 > 0.45, `右にも 660Hz（モノラル）（${r.playing660.R660}）`);
     assert.ok(r.playing660.L440 < 1e-3 && r.playing660.R440 < 1e-3, `start のあとに 440Hz が残っている`);
     assert.ok(r.tail.every((w) => w.L660 < 0.01), '新しい曲の音が start の前に漏れた');
+    // FIX-A の4：load はまず閉じる。閉じきったあと（load から GATE_RAMP＋1ms）は、stretch の中に残った 440Hz も出さない
+    log(`閉じきったあと（load から 6ms〜${f(r.latency + 0.03, 2)}s）：RMS ${r.gated.rms.toExponential(1)}、440Hz ${r.gated.L440.toExponential(1)}`);
+    assert.ok(r.gated.rms < 1e-4 && r.gated.rmsR < 1e-4, `load のあとに古い曲が鳴り続けた（RMS ${r.gated.rms}）`);
   },
 
   'メモリ案3：signalsmith のノード（AudioWorkletNode）は、デッキ数（2）から増えない': async (ctx) => {
@@ -172,14 +187,68 @@ export const tests = {
   },
 
   'メモリ案6（実時間）：A を再生しながら B に load して、underrun の増加が 0': async (ctx) => {
-    const r = await run(ctx, 'realtimeLoadWhilePlaying', { trackSec: 120 });
-    log(`A だけ ${r.baseline.ms}ms：underrun ${r.baseline.events}回／B の load（メインスレッドで ${f(r.loadMs, 1)}ms）と start のあと ${f(r.during.ms, 0)}ms：${r.during.events}回（${f(r.during.sec, 3)}s）`);
-    assert.equal(r.bufBLengthAfter, 0, 'B の AudioBuffer が転送されて空になっている');
-    assert.ok(r.posA !== null && r.posB !== null && r.posB > 0.5, `A・B とも鳴っている（A ${r.posA}、B ${r.posB}）`);
-    if (r.during.events !== 0 && r.baseline.events > 0) {
-      // このマシンでは他の担当も Chrome を動かしている。A だけでも音切れが出ているなら、load のせいと言えない
-      ctx.skip(`A だけでも underrun が ${r.baseline.events}回（環境の負荷）。load 中は ${r.during.events}回`);
+    // このマシンでは他の担当も Chrome を動かしている。A だけでも音切れが出た回は、load のせいと言えないので測り直す（最大4回）。
+    // 飛ばさない：4回とも測れなければ失敗にする
+    const tries = [];
+    for (let i = 0; i < 4; i++) {
+      const r = await run(ctx, 'realtimeLoadWhilePlaying', { trackSec: 120 });
+      tries.push(r);
+      log(`${i + 1}回目：A だけ ${r.baseline.ms}ms：underrun ${r.baseline.events}回／B の load（メインスレッドで ${f(r.loadMs, 1)}ms）と start のあと ${f(r.during.ms, 0)}ms：${r.during.events}回（${f(r.during.sec, 3)}s）`);
+      assert.equal(r.bufBLengthAfter, 0, 'B の AudioBuffer が転送されて空になっている');
+      assert.ok(r.posA !== null && r.posB !== null && r.posB > 0.5, `A・B とも鳴っている（A ${r.posA}、B ${r.posB}）`);
+      if (r.baseline.events === 0) {
+        assert.equal(r.during.events, 0, `underrun が ${r.during.events}回（A だけのときは 0回）`);
+        return;
+      }
+      if (r.during.events === 0) return;   // 環境の負荷はあったが、load のあいだは音切れなし
     }
-    assert.equal(r.during.events, 0, `underrun が ${r.during.events}回（A だけのときは ${r.baseline.events}回）`);
+    assert.fail(`4回とも A だけで underrun があり、load の影響を測れなかった（${tries.map((r) => `${r.baseline.events}/${r.during.events}`).join('、')}）`);
+  },
+
+  'FIX-A：cheaper の出力側の遅延は 0.09s（クリックの頭出しが欠けない最短の予約）。先読みの定数はそれに余裕を足したもの': async (ctx) => {
+    const r = await run(ctx, 'cheaperLatency');
+    const k = await deckConstants(ctx);
+    log(`欠けない最短の予約 ${f(r.latency, 4)}s（レンダー量子ごと。大きさ ${f(r.plateau, 3)}、0.02s 短い予約では ${f(r.shortPeak, 3)}）`);
+    log(`ライブ入力のクリック 入→出 ${f(r.liveDelay, 4)}s（node.latency() ${r.nodeLatency}s＝入力側＋出力側）`);
+    log(`定数：STRETCH_OUTPUT_LATENCY ${k.STRETCH_OUTPUT_LATENCY}、LEAD_CHANGE ${f(k.LEAD_CHANGE, 3)}、LEAD_START ${f(k.LEAD_START, 3)}`);
+    const q = 128 / 48000;
+    assert.ok(r.latency !== null, '欠けずに出る予約が見つからない');
+    assert.ok(Math.abs(r.latency - 0.09) <= q + 1e-9, `出力側の遅延 ${r.latency}s が 0.09s ± 1量子でない`);
+    assert.ok(r.shortPeak < 0.7 * r.plateau, `短い予約で欠けていない（測定が空振り）：${r.shortPeak}`);
+    assert.ok(Math.abs(r.liveDelay - r.nodeLatency) <= 0.003, `ライブ入力の遅延 ${r.liveDelay} と latency() ${r.nodeLatency}`);
+    assert.ok(Math.abs(k.STRETCH_OUTPUT_LATENCY - r.latency) <= q + 1e-9, `STRETCH_OUTPUT_LATENCY ${k.STRETCH_OUTPUT_LATENCY} が測った値 ${r.latency} と違う`);
+    assert.ok(k.LEAD_CHANGE >= r.latency + 0.02, `LEAD_CHANGE ${k.LEAD_CHANGE} が出力側の遅延＋20ms より短い`);
+    assert.ok(k.LEAD_START >= r.latency + 0.05, `LEAD_START ${k.LEAD_START} が出力側の遅延＋50ms より短い`);
+  },
+
+  'FIX-A：一時停止 → 再開で、聞いた音をもう一度鳴らさない（止まる時刻の位置から再開。止まっているあいだは無音）': async (ctx) => {
+    const [held, now] = await runMany(ctx, 'pauseResume', [{ mode: 'held' }, { mode: 'now' }]);
+    log(`止まる時刻の位置で待機（修正後）：重なり ${f(held.replayMs, 2)}ms（消えた ${f(held.tEnd, 3)}s の位置 ${f(held.pEnd, 4)}、再開 ${f(held.tStart, 3)}s の位置 ${f(held.pStart, 4)}）、止まっているあいだの RMS ${held.gapRms.toExponential(1)}`);
+    log(`比較：いまの位置で待機（修正前の actions の見積もり）：重なり ${f(now.replayMs, 1)}ms`);
+    assert.ok(Math.abs(held.replayMs) <= 3, `再開で ${held.replayMs}ms 重なった（または飛んだ）`);
+    assert.ok(held.gapRms < 1e-4, `止まっているあいだに音が出た（RMS ${held.gapRms}）`);
+    assert.ok(Math.abs(held.tEnd - held.stopAt) <= 0.004, `音が消えたのが止める時刻 ${held.stopAt} からずれている（${held.tEnd}）`);
+    assert.ok(now.replayMs > 100, `測定が重なりを捉えていない（見積もりで待機して ${now.replayMs}ms）`);
+  },
+
+  'FIX-A：頭出しの予約のあとの at の予約は、頭出しを消さず at で効く（2つ目はあとから送る）': async (ctx) => {
+    const r = await run(ctx, 'reserveAfterStart');
+    log(`最初のクリック ${f(r.firstClick, 4)}s、at までの間隔 ${f(r.intervalBefore?.mean, 5)}s（拍 ${f(r.beatSec, 5)}）、at のあと ${f(r.intervalAfter?.mean, 5)}s（拍/1.04 ${f(r.beatSec / 1.04, 5)}）、表と実際の差 最大 ${f(r.err.maxAbs, 3)}ms`);
+    assert.equal(r.deferredAfterCall, 1, '2つ目の予約を待たせていない');
+    assert.equal(r.deferredEnd, 0, '待たせた予約が送られていない');
+    assert.ok(Math.abs(r.firstClick - 0.6) < 0.002, `頭出しが 0.6 に鳴っていない（${r.firstClick}）`);
+    assert.equal(r.rateBefore, 1, 'at より前に速度が変わった');
+    assert.equal(r.rateAfter, 1.04);
+    assert.ok(Math.abs(r.intervalBefore.mean - r.beatSec) < 0.001, `at より前のクリックの間隔 ${r.intervalBefore.mean}`);
+    assert.ok(Math.abs(r.intervalAfter.mean - r.beatSec / 1.04) < 0.001, `at のあとのクリックの間隔 ${r.intervalAfter.mean}`);
+    assert.ok(r.err.maxAbs <= 2, `表の位置と実際のクリックの差 ${r.err.maxAbs}ms`);
+  },
+
+  'FIX-A：dispose で worklet の曲も捨てる（docs/specs/memory.md）': async (ctx) => {
+    const r = await run(ctx, 'disposeDrops');
+    log(`dispose のあと、worklet の曲の終わり ${r.endAfter}s（0.01s のバッファを足した値。捨てていなければ 1.01s）`);
+    assert.ok(Math.abs(r.endAfter - 0.01) < 1e-9, `worklet に曲が残っている（${r.endAfter}s）`);
+    assert.equal(r.loaded, false);
+    assert.equal(r.segments, 0);
   },
 };

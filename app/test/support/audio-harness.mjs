@@ -2,11 +2,11 @@
 // test/browser/deck.test.mjs が page.evaluate から import('/test/support/audio-harness.mjs') で読み、結果の数値を返させる。
 // 測り方は docs/spikes/latency.md の S2、docs/spikes/keylock.md の K5・K8 と同じ（OfflineAudioContext で描き出し、
 // 出力のクリックを予定の時刻を使わずに検出して、表示・予約の時刻と比べる）。
-import { createDeck } from '../../src/audio/deck.ts';
+import { createDeck, GATE_RAMP } from '../../src/audio/deck.ts';
 import { clockOf, createClock } from '../../src/audio/clock.ts';
 import { offsetMs } from '../../src/audio/offset.ts';
 import { FS, clickTrain, sine, drumLoop, voiceLike } from './signals.mjs';
-import { detectClicks, actualOffsets, toneAmp, rmsRange, stats } from './analysis.mjs';
+import { detectClicks, actualOffsets, toneAmp, rmsRange, rmsFrames, stats, estimateFreq } from './analysis.mjs';
 
 export { FS };
 const Q = 128;
@@ -188,7 +188,13 @@ export async function k8({ k = 4, T = 0.2, rate = 1, atOmitted = false, keylock 
   const clicks = detectClicks(r.L, FS);
   const first = clicks.times[0];
   const seg = r.env.decks.A.segments().findLast((x) => x.active);
-  return { when, errMs: (first - when) * 1000, clicks: clicks.times.length, peak: clicks.peak, segInput: seg.input, beatInput: src.grid.beats[k], rate: seg.rate };
+  // クリックごとの大きさ（中心 ±2ms の最大値）。頭の拍が欠けていないかを、2つ目のクリックと比べる
+  const peakAt = (t) => { let m = 0; for (let i = Math.round((t - 0.002) * FS); i <= Math.round((t + 0.002) * FS); i++) m = Math.max(m, Math.abs(r.L[i] ?? 0)); return m; };
+  return {
+    when, errMs: (first - when) * 1000, clicks: clicks.times.length, peak: clicks.peak,
+    firstPeak: peakAt(first), secondPeak: clicks.times.length > 1 ? peakAt(clicks.times[1]) : 0,
+    segInput: seg.input, beatInput: src.grid.beats[k], rate: seg.rate,
+  };
 }
 
 // ---------------------------------------------------------------
@@ -221,7 +227,8 @@ export async function k5({ rate = 1.08, toggles = 12, every = 0.5, first = 1.0 }
     const diff = rows[i + 1].err - rows[i].err;
     (times.some((tt) => tt > rows[i].t && tt <= rows[i + 1].t) ? toggled : plain).push(diff);
   }
-  const segs = D.segments();
+  // 頭出し（0.2）から後ろの区間。切り替えごとに1つ増え、位置は前の区間から続く
+  const segs = D.segments().filter((s) => s.output >= 0.2 - 1e-9);
   return {
     clicks: rows.length, toggledPairs: toggled.length, plainPairs: plain.length,
     toggled: stats(toggled), plain: stats(plain), err: stats(rows.map((x) => x.err)),
@@ -319,6 +326,8 @@ export async function memoryReplace() {
     tail: [[1.0, 1.03], [1.03, 1.06], [1.06, 1.09], [1.09, 1.12], [1.12, 1.2]].map(([a, b]) => ({ a, b, ...win(a, b) })),
     latency,
     silent: win(1.0 + latency + 0.03, 2.05),
+    // 閉じきったあと（load から GATE_RAMP＋1ms 以降）から、stretch の中に残っている分が出きるまで
+    gated: win(1.0 + GATE_RAMP + 0.001, 1.0 + latency + 0.03),
     playing660: win(2.4, 3.5),
     segments: r.env.decks.A.segments().length,
   };
@@ -406,4 +415,166 @@ export async function realtimeLoadWhilePlaying({ trackSec = 120, baselineMs = 20
   };
   await ctx.close();
   return res;
+}
+
+// ---------------------------------------------------------------
+// FIX-A：cheaper の出力側の遅延、一時停止→再開、at の予約、dispose
+
+const clickShape = (n = 144) => Float32Array.from({ length: n }, (_, i) => 0.8 * Math.sin((Math.PI * i) / n));
+
+/**
+ * signalsmith（preset:'cheaper'。デッキと同じ作り方）の出力側の遅延。
+ * 入力のクリック1つを、呼んでから lead 秒先の出力時刻に頭出しし（レンダー量子ごとに lead を変える）、クリックが欠けずに
+ * （大きさが十分先に予約したときの 99% 以上で）予定の時刻に出る、いちばん短い lead を測る。予約がこれより近いと、頭が欠ける。
+ * 参考：ライブ入力（ノードの入力にクリックをつなぐ）での、クリックが入ってから出るまでの時間（＝入力側＋出力側の遅延）。
+ */
+export async function cheaperLatency({ fromQ = 24, toQ = 44 } = {}) {
+  const rows = [];
+  for (let q = fromQ; q <= toQ; q++) {
+    const lead = (q * Q) / FS;
+    const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: FS, sampleRate: FS });
+    const deck = await createDeck(clockOf(ctx), 'A');
+    const node = deck.node;
+    node.connect(ctx.destination);                       // 開け閉めを通さず、ノードの出力そのものを測る
+    const c = new Float32Array(FS * 2);
+    const p = 0.5, n = 144;
+    c.set(clickShape(n), Math.round(p * FS));
+    await node.addBuffers([c, c]);
+    const t0 = 0.2;
+    ctx.suspend(t0).then(async () => {
+      await node.schedule({ active: true, input: p, output: t0 + lead, rate: 1, semitones: 0 });
+      ctx.resume();
+    });
+    const out = await ctx.startRendering();
+    const L = out.getChannelData(0);
+    const d = detectClicks(L, FS, { thr: 0.05 });
+    const center = (n - 1) / 2 / FS;
+    rows.push({ q, lead, errSamples: d.times.length ? (d.times[0] - (t0 + lead) - center) * FS : null, peak: d.peak });
+  }
+  const plateau = Math.max(...rows.map((r) => r.peak));
+  const ok = rows.filter((r) => r.peak >= 0.99 * plateau && r.errSamples !== null && Math.abs(r.errSamples) <= 1);
+  const latency = ok.length ? Math.min(...ok.map((r) => r.lead)) : null;
+  // 境目より短い予約では、はっきり欠ける（測定が空振りしていない）
+  const shortPeak = rows.find((r) => r.lead <= (latency ?? 0) - 0.02)?.peak ?? null;
+  // ライブ入力：クリックが入ってから出るまで
+  const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: FS, sampleRate: FS });
+  const deck = await createDeck(clockOf(ctx), 'A');
+  deck.node.connect(ctx.destination);
+  const b = new AudioBuffer({ length: FS, numberOfChannels: 1, sampleRate: FS });
+  const cin = new Float32Array(FS); cin.set(clickShape(), Math.round(0.3 * FS));
+  b.copyToChannel(cin, 0);
+  const srcNode = new AudioBufferSourceNode(ctx, { buffer: b });
+  srcNode.connect(deck.node); srcNode.start(0);
+  await deck.node.schedule({ active: true });
+  const out = await ctx.startRendering();
+  const dl = detectClicks(out.getChannelData(0), FS, { thr: 0.05 });
+  const liveDelay = dl.times.length ? dl.times[0] - 0.3 : null;
+  return { latency, plateau, shortPeak, liveDelay, nodeLatency: await deck.node.latency(), rows: rows.map((r) => ({ ...r, lead: r4(r.lead), peak: r4(r.peak) })) };
+}
+
+/** 入力の位置 p（秒）で周波数が f0 + k·p になる掃引音（位置を音の高さから読み戻す） */
+const CHIRP = { f0: 400, k: 800 };
+function chirp(sec) {
+  const n = Math.round(sec * FS);
+  const x = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const t = i / FS; x[i] = 0.5 * Math.sin(2 * Math.PI * (CHIRP.f0 * t + 0.5 * CHIRP.k * t * t)); }
+  return x;
+}
+/** 出力の区間 [a, a+len) の音の高さから、その中心で鳴っている入力の位置（秒）。expectP は探す範囲の目安 */
+function chirpPos(x, a, len, expectP) {
+  const fe = CHIRP.f0 + CHIRP.k * expectP;
+  const f = estimateFreq(x, FS, Math.round(a * FS), Math.round(len * FS), Math.max(50, fe - 250), fe + 250);
+  return (f - CHIRP.f0) / CHIRP.k;
+}
+
+/**
+ * 一時停止 → 再開で、すでに聞いた音をもう一度鳴らしていないか（FIX-A の2）。
+ * 掃引音を 0.2 から鳴らし、tPause に止め、tResume に再開する。止め方は actions と同じ：
+ *   mode 'held'：止まる時刻 T = stopTimeFor()、待機位置 = heldPositionAt(T)、stop(T)（修正後の actions）
+ *   mode 'now' ：待機位置 = positionAt(いま)、stop(いま)（修正前の actions の見積もり。比較用）
+ * 音が消える直前と、再開して鳴りはじめた直後の入力の位置を、音の高さから読み、その差（重なり）を ms で返す。
+ */
+export async function pauseResume({ mode = 'held', tPause = 1.0, tResume = 1.6, dur = 2.4 } = {}) {
+  const buf = toBuffer([chirp(4), chirp(4)]);
+  let parked = null, stopAt = null;
+  const r = await renderOffline({
+    dur,
+    setup: async (env) => { const D = await addDeck(env, 'A', buf); await D.start(0, 0.2); },
+    actions: [
+      { t: tPause, fn: async ({ decks, ctx }) => {
+        const D = decks.A;
+        if (mode === 'held') { stopAt = D.stopTimeFor(ctx.currentTime); parked = D.heldPositionAt(stopAt); await D.stop(stopAt); }
+        else { parked = D.positionAt(ctx.currentTime); await D.stop(ctx.currentTime); stopAt = D.segments().findLast((s) => !s.active).output; }
+      } },
+      { t: tResume, fn: async ({ decks }) => { await decks.A.start(parked); } },
+    ],
+  });
+  const x = r.L;
+  // 1ms ごとの RMS。鳴っているときの大きさの半分を境に、消えた時刻と鳴りはじめた時刻を決める
+  const win = FS / 1000;
+  const env = rmsFrames(x, win);
+  const steady = rmsRange(x, FS, 0.5, 0.9);
+  const half = steady / 2;
+  let iEnd = Math.round(tPause * 1000);
+  while (iEnd < env.length && env[iEnd] >= half) iEnd++;
+  let iStart = Math.round(tResume * 1000);
+  while (iStart < env.length && env[iStart] < half) iStart++;
+  const tEnd = iEnd / 1000, tStart = iStart / 1000;
+  const len = 0.02;
+  const pEnd = chirpPos(x, tEnd - 0.005 - len, len, parked) + (len / 2 + 0.005);
+  const pStart = chirpPos(x, tStart + 0.005, len, parked) - (len / 2 + 0.005);
+  const startSeg = r.env.decks.A.segments().findLast((s) => s.active);
+  return {
+    mode, parked, stopAt, tEnd, tStart, pEnd, pStart, replayMs: (pEnd - pStart) * 1000,
+    resumeInput: startSeg.input, resumeOutput: startSeg.output,
+    // 止まっているあいだ（閉じきってから再開の少し前まで）は無音か
+    gapRms: rmsRange(x, FS, stopAt + 0.002, tResume + 0.1),
+    steady,
+  };
+}
+
+/**
+ * at の予約が、それより前の頭出しの予約を消さず、at で効くか（FIX-A の3）。
+ * t=0.3 に「0.6 に頭出し」と「1.2 から 1.04 倍」を続けて予約する。worklet に置ける先の予約は1つなので、
+ * 2つ目はデッキが持っておき、頭出しの時刻を過ぎてから送る（タイマー。ここでは 0.65 に止めて待つ）。
+ */
+export async function reserveAfterStart({ dur = 3.2 } = {}) {
+  const src = clickSource(128, 10, 'LR');
+  let deferredAfterCall = null;
+  const r = await renderOffline({
+    dur,
+    setup: async (env) => { await addDeck(env, 'A', src.buf); },
+    actions: [
+      { t: 0.3, fn: async ({ decks }) => { await decks.A.start(0, 0.6); await decks.A.setRate(1.04, { at: 1.2 }); deferredAfterCall = decks.A.deferredCount; } },
+      { t: 0.65, fn: async () => { await sleep(60); } },
+    ],
+  });
+  const D = r.env.decks.A;
+  const beats = src.grid.beats;
+  const times = detectClicks(r.L, FS).times;
+  const rows = times.map((t) => {
+    const p = D.positionAt(t);
+    const k = Math.round((p - src.centerSec) / src.beatSec);
+    return { t, err: ((p - beats[k]) / D.rateAt(t)) * 1000 };
+  });
+  const gaps = times.slice(1).map((t, i) => ({ t: times[i], dt: t - times[i] }));
+  const before = gaps.filter((g) => g.t > 0.55 && g.t + g.dt < 1.2).map((g) => g.dt);
+  const after = gaps.filter((g) => g.t > 1.25).map((g) => g.dt);
+  return {
+    deferredAfterCall, deferredEnd: D.deferredCount, clicks: times.length, firstClick: times[0],
+    err: stats(rows.map((x) => x.err)), rateBefore: D.rateAt(0.9), rateAfter: D.rateAt(1.5),
+    beatSec: src.beatSec, intervalBefore: stats(before), intervalAfter: stats(after),
+  };
+}
+
+/** dispose で worklet の曲を捨てるか（FIX-A の7）。dispose のあと、worklet に残っている曲の長さを addBuffers の返り値で見る */
+export async function disposeDrops() {
+  const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: FS, sampleRate: FS });
+  const deck = await createDeck(clockOf(ctx), 'A');
+  await deck.load(toBuffer([sine(440, 1), sine(440, 1)]));
+  const node = deck.node;
+  deck.dispose();
+  await sleep(50);                                       // dispose の送信（止める → dropBuffers）が先に届くまで
+  const endAfter = await node.addBuffers([new Float32Array(480)]);   // 捨てていれば 0.01、残っていれば 1.01
+  return { endAfter, loaded: deck.loaded, segments: deck.segments().length };
 }

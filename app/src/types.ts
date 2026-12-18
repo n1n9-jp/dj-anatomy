@@ -52,9 +52,9 @@ export interface DeckEngine {
   readonly id: DeckId; readonly output: AudioNode;
   load(buf: AudioBuffer): Promise<void>;          // 前の曲は dropBuffers で手放す
   unload(): Promise<void>;
-  start(inputSec: Sec, at?: Sec): Promise<void>;  // at 省略時は now+0.1 以上（K8）
+  start(inputSec: Sec, at?: Sec): Promise<void>;  // at 省略時は now+0.15 以上（K8。cheaper の出力遅延 0.09 秒を含む）
   stop(at?: Sec): Promise<void>;
-  setRate(rate: number, opts?: { at?: Sec }): Promise<void>; // 省略＝すぐ反映（つまみ）。大きな変更だけ at=now+0.07
+  setRate(rate: number, opts?: { at?: Sec }): Promise<void>; // 省略＝すぐ反映（つまみ）。大きな変更だけ at=now+0.12
   setKeylock(on: boolean): Promise<void>;
   positionAt(t: Sec): Sec | null; rateAt(t: Sec): number;  // 予約区間の表から（inputTime は使わない）
 }

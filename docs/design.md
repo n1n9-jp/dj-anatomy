@@ -18,9 +18,10 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 |---|---|
 | 2デッキ | 曲名欄へのドロップで読み込み、再生、CUE、ピッチ（テンポ）、ナッジ |
 | キーロック | テンポを変えても音程を保つ。オン／オフ切り替え（方式は「5.2」） |
-| ビートマッチの表示 | 2曲の拍のずれをミリ秒と点で示し、直近8拍の履歴を残す。シンクは設定でオン |
+| ビートマッチの表示 | 2曲の拍のずれをミリ秒と点で示し、直近8拍の履歴を残す。シンクは設定でオンにできる（既定はオフ） |
 | フレーズ | 波形の上に1・8・16・32小節の区切り |
-| ミキサー | 3バンドEQ（EQ型／アイソレーター型）、チャンネルフェーダー、クロスフェーダー |
+| ミキサー | 3バンドEQ（EQ型／アイソレーター型）、チャンネルフェーダー、クロスフェーダー（カーブは等パワーを既定にする案） |
+| モニター | 第1版はヘッドホンでの事前確認（モニター）を持たない案。Bはフェーダーを下げたまま、ずれ表示と波形で合わせる。モニター出力（出力先を2つに分ける）は第2版で検討（8章） |
 | 引き（セット全体） | かけた曲を共通の時間軸に階段状に並べ、小節ごとのエネルギーを濃淡で示す。履歴として残る |
 | 寄り（つなぎの拡大） | A・Bの拍レーン（キック、ハイハット、中域）、音量と帯域の受け渡し |
 | 区切りの印 | 「ここからドロップ」などを自分で付けられる。自動推定の区切りは「推定」と明示 |
@@ -30,7 +31,7 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 ### 第2版以降
 
 - キー（Camelot Wheel）の推定と表示、次の曲の候補とその理由の表示、過去のつなぎの記録の活用
-- レッスンモード（6章の課題。下の「3.6」に案）
+- レッスンモード（全6章の課題。下の「3.6」に案）
 - 音源分離（Demucs）による精密な拍レーン、構成のラベル自動付与
 - テンポが揺れる曲への対応（区間ごとのグリッド）
 - MIDIコントローラ
@@ -79,7 +80,7 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 引きの図の形：
 
 - 共通の時間軸の上に、曲を1段ずつ階段状に並べる。
-- 各曲の中は小節ごとのエネルギーを、そのデッキの色相の明度の差で示す。帯域（低・中・高）ごとの値も持ち、ブレイクで低域だけ抜ける様子が見えるようにする。
+- 各曲の帯の中では、小節ごとのエネルギーを、デッキの色相のまま明度を変えて示す。帯域（低・中・高）ごとの値も持ち、ブレイクで低域だけ抜ける様子が見えるようにする。
 - 前の曲と次の曲が重なる区間が「つなぎ」として見える。
 
 ### 3.3 部品
@@ -92,13 +93,14 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 
 **ミキサー**
 - EQ（低・中・高）とフェーダーも1点スライダー。0dBに目盛り。
-- EQ型とアイソレーター型を切り替えられる（「5.4」）。
+- EQ型とアイソレーター型を切り替えられる（「5.5」）。
 
 **タイムライン（波形とフレーズ）**
 - 波形は低・中・高の3色で描く（SeratoのRGB波形の慣習）【文書：[Serato](https://support.serato.com/hc/en-us/articles/360000067635)】。EQを絞ると波形の色も変わる（SeratoのEQ Colored Waveformsにならう）【文書：[Serato](https://serato.com/latest/blog/18238/learn-eq-colored-waveforms)】。
 - 再生済みは濃く、未再生は薄く。
-- 小節線は1・8・16・32小節で太さと長さを3段階に。下に区間のバー（印から作る）。
-- 再生位置は画面中央に固定し、波形を流す。
+- 小節線は、1小節を細い線、8小節を中くらいの線、16・32小節を太い線にする（32小節には番号も添える）。下に区間のバー（印から作る）。
+- 追従中は再生位置を画面中央に固定し、波形を流す。引きの枠を手で動かしている間は波形を止め、再生位置の線のほうが動く。
+- 2曲が重なっていないときの寄りは、鳴っている1曲と、次に読み込んだ曲の頭（あれば）を並べる。
 
 **拍レーン（寄り）**
 - 共通の拍目盛りの上下にA・Bのレーン。キック（大きな点）、ハイハット（小さな点）、中域（帯）。
@@ -110,7 +112,7 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
   - 点が一方向へ流れる → テンポが違う（ピッチで直す）
   - 点が止まって中央から外れている → 位相がずれている（ナッジで直す）
 - この見分けを教えることが、この表示のいちばんの目的。シンクをオンにしても表示は消さず「SYNC」の印を付ける。
-- 既存のTraktorのphase meterやSeratoの表示は「今のずれ」だけを示す。履歴を見せる例は見つからなかった【推測：事例調査の範囲で】。
+- 既存のTraktorのphase meterやSeratoの表示は「今のずれ」を示すものと理解している。履歴を見せる例は事例調査の範囲では見つからなかった【推測】。
 
 ### 3.4 色と書体
 
@@ -138,7 +140,7 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 | 5 | 低域の受け渡し | 低域の重なりを2小節以内に収める |
 | 6 | 1曲つなぐ | 1〜5を通し、引きの図で自分のつなぎを振り返る |
 
-数値は仮。耳で聞いた感じと照らして決める。
+数値は仮。耳で聞いた感じと照らして決める。第1章の合格の条件と、第2章の「流れを止める」、第5章の「重なり」の判定方法は、第2版で決める。
 
 ## 4. データ
 
@@ -146,9 +148,11 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 
 | 項目 | 内容 |
 |---|---|
-| id | ファイル内容のSHA-256【文書：[MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API/Non-cryptographic_uses_of_Subtle_Crypto)】。補助キーとして「ファイル名＋サイズ＋長さ」 |
-| meta | ファイル名、長さ、サンプルレート |
-| grid | BPM、最初の拍の位置（秒）、1小節目の拍の番号、ロック状態、手で直したかどうか |
+| id | 音声データ部分（タグを除いた部分）のSHA-256【文書：[MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API/Non-cryptographic_uses_of_Subtle_Crypto)】。Mixed In Keyなどがタグを書き換えてもidが変わらないようにするため。補助キーとして「ファイル名＋サイズ＋長さ」 |
+| meta | ファイル名、長さ、元ファイルのサンプルレート（ヘッダから読む。`decodeAudioData` はAudioContextのレートに変換するため） |
+| tags | タグから読んだ値と出所：BPM、キー、エネルギーレベル、キューポイント（位置・名前）、読んだ欄の名前 |
+| grid | BPM、最初の拍の位置（秒）、1小節目の拍の番号、ロック状態、出所（タグ／自前の検出／手で直した） |
+| cues | 自分で付けたCUEの位置 |
 | bars | 小節ごとの値：RMS（全体、低・中・高）、spectralFlux の平均 |
 | onsets | 拍ごとの有無：キック、ハイハット、中域の強さ |
 | waveform | 表示用に間引いた、低・中・高の振幅の列 |
@@ -160,15 +164,15 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 | 項目 | 内容 |
 |---|---|
 | id、作成日時 | |
-| events | 時刻つきの操作の記録：読み込み、再生・停止、ピッチ、ナッジ、EQ、フェーダー、クロスフェーダー |
+| events | 時刻つきの操作の記録：読み込み、再生・停止、ピッチ、ナッジ、EQ、フェーダー、クロスフェーダー。連続的な操作は値が変わったときだけ、最大で毎秒30件程度に間引いて記録する案（大きさと再現の精度は実装時に確かめる） |
 | plays | 曲ごとの区間：どのデッキで、セットのどの時刻から、曲のどの位置を、どのテンポで鳴らしたか |
 
-引きの図は `plays` とTrackの `bars` から描く。寄りの振り返りは `events` から再現する。
+引きの図は `plays` とTrackの `bars` から描く。寄りの振り返りは `events` から再現する。寄りの受け渡しの帯3本は、再生中はAnalyserNodeの実測から、振り返りでは `events`（EQ・フェーダーの値）とTrackの `waveform`（低・中・高の振幅）を掛け合わせて描く。
 
 ### 4.3 保存先
 
 - IndexedDBに保存し、`navigator.storage.persist()` で消されにくくするよう要求する（通るかはブラウザ次第）【文書：[MDN](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist)】。
-- 曲ファイル本体は保存しない。セットを見返すときに曲が必要なら、もう一度読み込んでもらう（ハッシュで照合）。Chromium系ではFileSystemFileHandleを保存して開き直しを省ける【文書：[Chrome](https://developer.chrome.com/docs/capabilities/web-apis/file-system-access)】。
+- 曲ファイル本体は保存しない。セットを見返すときに曲が必要なら、もう一度読み込んでもらう（ハッシュで照合）。Chromium系ではFileSystemFileHandleを保存しておけば、1クリックの許可で開き直せる（再読み込み後は権限の取り直しが要る）【文書：[Chrome](https://developer.chrome.com/docs/capabilities/web-apis/file-system-access)】。
 - セットはJSONで書き出し・読み込みできるようにする。
 
 ## 5. 技術方針
@@ -177,28 +181,40 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 
 - 素のTypeScript＋Vite。描画はCanvas 2D（波形・レーン）とSVG（引きの図、ずれ表示）。【推測：試作で描画負荷を見て判断】
 - 音はWeb Audio API。デッキごとに「再生とキーロック（signalsmith-stretch） → EQ → チャンネルフェーダー → クロスフェーダー → 出力」。各段の後ろにAnalyserNodeを置けるようにする。
-- 解析はWeb Workerで行い、画面を止めない。
+- 解析はWeb Workerで行い、画面を止めない。`decodeAudioData` はWorkerでは使えないので、デコードはメインスレッドで行い、データをTransferableでWorkerに渡す。
+- 音を出し始めるのはユーザーの操作のあと（AudioContextの `resume()`）。
+- 配信は https か localhost（`crypto.subtle` と `navigator.storage.persist()` に必要）。onnxruntime-webを使う場合、複数スレッドにはCOOP/COEPヘッダが要り、GitHub Pagesでは付けられない【推測】。
 
 ### 5.2 キーロック
 
 - AudioBufferSourceNodeのplaybackRateだけでは、速度と一緒に音程も変わる【文書：[MDN](https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode.playbackRate)】。音程を保つ機能はWeb Audioの仕様にまだなく、2022年から議論中【文書：[issue #2487](https://www.github.com/WebAudio/web-audio-api/issues/2487)】。
-- HTMLMediaElementの `preservesPitch` は主要ブラウザで使える【文書：[MDN](https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/preservesPitch)】。ただし再生位置が粗い（Firefoxでは2ms単位の丸めと、約40ms刻みの揺れの報告）【文書：[MDN](https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/currentTime)、[Bugzilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1893885)】。Safariではメディア要素をAudioContextにつなぐと音が途切れる不具合があった【文書：[WebKit](https://bugs.webkit.org/show_bug.cgi?id=240405)】。拍合わせの中心には使わない。
+- HTMLMediaElementの `preservesPitch` は主要ブラウザで使える【文書：[MDN](https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/preservesPitch)】。ただし再生位置が粗い（Firefoxでは2ms単位の丸めと、約40ms刻みの揺れの報告）【文書：[MDN](https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/currentTime)、[Bugzilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1893885)】。Firefoxの2ms単位の丸めは `privacy.reduceTimerPrecision` が有効なときの話で、約40ms刻みの揺れは設定によらず報告されている。Safariではメディア要素をAudioContextにつなぐと音が途切れる不具合があった（WebKitで2026年3月に修正）【文書：[WebKit](https://bugs.webkit.org/show_bug.cgi?id=240405)】。拍合わせの中心には使わない。
 - **採用案（案A）**：signalsmith-stretch（MIT、公式のJS/WASM版）に再生を任せる。
   - 曲は `decodeAudioData` でAudioBufferにし、波形・解析と同じデータを使う。
-  - `schedule({input, rate, semitones, output})` で、入力位置・速度・音程をAudioContextの時刻を指定して変えられる。`inputTime` で現在の入力位置、`latency()` で遅延が取れる【文書：[README](https://unpkg.com/signalsmith-stretch@1.3.2/README.md)】。
+  - `schedule({input, rate, semitones, output})` で、入力位置・速度・音程をAudioContextの時刻を指定して変えられる。`inputTime` で現在の入力位置が取れる。`latency()` はライブ入力のモードでの遅延で、バッファを再生するモードではノードが自分の遅延を補正する【文書：[README](https://unpkg.com/signalsmith-stretch@1.3.2/README.md)】。メインスレッドで読む `inputTime` は少し古い値なので、`getOutputTimestamp()` などで外挿する【推測】。
   - キーロックがオンなら `semitones=0`、オフなら `semitones=12·log2(rate)` としてレコードと同じ振る舞いにする。経路が1本のままなので、切り替えで再生位置が飛ばない【推測】。
-  - 品質は0.75〜1.5倍で最も良いと作者が明記【文書】。DJで使う±8〜16%はこの範囲に入る。
+  - 品質は0.75〜1.5倍で最も良いと作者が明記【文書：[C++版のREADME](https://github.com/Signalsmith-Audio/signalsmith-stretch)】。DJで使う±8〜16%（0.84〜1.16倍）は、この範囲に入る。
 - **比較用（案B）**：AudioBufferSourceNodeで速度を変え、SoundTouchJSの音程補正ノード（`@soundtouchjs/audio-worklet`、MPL-2.0）を後ろにつなぐ【文書：[README](https://cdn.jsdelivr.net/npm/@soundtouchjs/audio-worklet@2.0.3/README.md)】。案Aが検証に通らなかったときの予備。
-- **メモリ**：6分のステレオ曲を48kHz・float32で持つと1曲あたり約138MB【推測・計算】。2デッキ＋読み込み待ちの曲で数百MBになる。検証K6で確かめる。
+- **メモリ**：6分のステレオ曲を48kHz・float32で持つと1曲あたり約138MB【推測・計算】。しかも1曲の音声は、メインスレッドのAudioBuffer、signalsmithに `addBuffers()` で渡すコピー、解析用にWorkerへ渡すコピー、ハッシュ計算用の `file.arrayBuffer()` と、複数の場所に同時に存在しうる。1曲で300〜500MBになりうるので、コピーごとに持ち主と解放のタイミング（`dropBuffers`、Transferableでの受け渡し）を決める。検証K6で最大メモリ使用量を測る。
 
 ### 5.3 BPMと拍の位置
 
-> **方針の見直し中（2026年12月18日）**：矢崎はMixed In Keyで曲を解析している。キー・BPM・エネルギーレベル・キューポイント（1拍目など最大8個）はMixed In Keyの結果をタグから読み、自前の解析は「BPMを手がかりに1拍目の位置を合わせ込む」ことに絞る案を検討している。Mixed In Keyは各項目をタグに書き込める【文書：[Mixed In Key](https://mixedinkey.com/workflows/add-key-and-bpm-tags/)】が、BPMの小数の有無、書き込み先の欄、キューの保存形式（Serato向けのGEOBタグなど）は、解析済みの実ファイルで確かめてから確定する。以下は自前で検出する場合の案で、タグのない曲の予備として残す。
+> **方針の見直し中（2026年12月18日）**：矢崎はMixed In Keyで曲を解析している。キー・BPM・エネルギーレベル・キューポイント（1拍目など最大8個）はMixed In Keyの結果をタグから読み、自前の解析は「BPMを手がかりに1拍目の位置を合わせ込む」ことに絞る案を検討している。
+>
+> - Mixed In Keyは、キー・BPM・エネルギーをタグに書き込める【文書：[Mixed In Key](https://mixedinkey.com/workflows/add-key-and-bpm-tags/)】。
+> - キューポイントは汎用のタグではなく、DJソフトごとの形式（Serato向けなら曲ファイル内のGEOBタグ）で書き出される【推測：フォーラムの報告による】。
+> - BPMに小数が入るか、どの欄に書くか、キューをどう保存するかは、解析済みの実ファイルで確かめてから決める（検証T1）。
+> - キーをタグから読めれば、キーの表示は第1版に前倒しできる。
+>
+> 以下は自前で検出する場合の案で、タグのない曲の予備として残す。
 
-- **基本**：web-audio-beat-detector（MIT）の `guess()` でBPMと最初の拍の位置を得る。探索範囲は既定で90〜180BPM【文書：[npm](https://npmjs.com/package/web-audio-beat-detector)】。
-- **候補**：Beat This!（ISMIR 2024、コードも重みもMIT）の小型版（約10MB）のONNXをonnxruntime-webで動かすと、拍に加えて小節の頭（ダウンビート）も推定できる【文書：[arXiv](https://arxiv.org/html/2407.21658v1)、[Hugging Face](https://huggingface.co/musetric/beat-this-onnx)】。入力のlog-mel変換はブラウザ側で書く必要がある【文書】。
+- **基本**：web-audio-beat-detector（MIT）の `guess()` を使う。`bpm` は四捨五入した値なので使わず、小数を含む `tempo` と、最初の拍の位置 `offset` を使い、そのあと拍の列への直線当てはめで詰める。探索範囲は既定で90〜180BPM【文書：[npm](https://npmjs.com/package/web-audio-beat-detector)】。
+- **候補**：Beat This!（ISMIR 2024、コードも重みもMIT）をonnxruntime-webで動かすと、拍に加えて小節の頭（ダウンビート）も推定できる【文書：[arXiv](https://arxiv.org/html/2407.21658v1)】。
+  - 小型版（約2Mパラメータ）はPyTorchのチェックポイントで約8.1MBとして配られている【文書：[CPJKU/beat_this](https://github.com/CPJKU/beat_this)】。ONNXへの書き出しは自前で行う必要がある。Hugging Face にある既存のONNX版は大きいモデルで約190MB【文書：[Hugging Face](https://huggingface.co/musetric/beat-this-onnx)】。
+  - 入力のlog-mel変換（22050Hz・モノラル、128バンド）はブラウザ側で書く必要がある【文書】。
+  - 学習データの一部は著作権下にあるので、利用者が影響を判断するよう README が注意している【文書】。
   - どちらを第1版に採るかは、技術検証（6章のB1〜B3）で精度と処理時間を比べて決める。
-- **固定グリッド**：拍の列に直線を当てはめ、「BPM＋最初の拍の位置」で表す。残差が大きい曲は「テンポが揺れる曲」と表示する。Mixxxの説明書は、BPMが0.02違うだけで長い曲ではグリッドがずれると書いている【文書：[Mixxx](https://manual.mixxx.org/2.7/ca/chapters/preferences/beat_detection)】。
+- **固定グリッド**：拍の列に直線を当てはめ、「BPM＋最初の拍の位置」で表す。残差が大きい曲は「テンポが揺れる曲」と表示する。Mixxxの説明書は、BPMが0.02違うだけで長い曲ではグリッドがずれると書いている【文書：[Mixxx](https://manual.mixxx.org/2.7/ca/chapters/preferences/beat_detection)】。実際、124BPMの6分の曲で0.02BPM違うと、曲の終わりで約58msずれる（計算）。曲の終わりまで±10ms以内に収めるには、約0.003BPMの精度が要る。
 - **手で直す操作（必須）**：BPMの×2／÷2、BPMの微調整、グリッドの前後移動、1小節目の指定、ロック。×2／÷2はTraktor、VirtualDJ、djayに共通する操作【文書：[NI](https://support.native-instruments.com/support/solutions/articles/69000879457-how-to-set-beatgrids-in-traktor)、[VirtualDJ](https://virtualdj.com/manuals/virtualdj/editors/bpmeditor/index.html)】。
 - essentia.jsは使わない。AGPL-3.0で、最終リリースが2021年のため【文書：[releases](https://github.com/MTG/essentia.js/releases)】。
 
@@ -211,12 +227,12 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
   - ハイハット：高域（約6kHz以上）のspectralFluxのピーク
   - 中域：1〜4kHzの持続的なエネルギー
   - 拍の目盛りに合わせて「どの拍に音があるか」を出す。完成したミックスからの検出は難しく、キックとベースは周波数帯が重なる【文書：[Wu ほか 2018](https://musicinformatics.gatech.edu/wp-content_nondefault/uploads/2018/05/Wu-et-al.-2018-A-review-of-automatic-drum-transcription.pdf)】。四つ打ちの本体なら拾えると見込む【推測】。
-- **音源分離は第1版では使わない**：ブラウザのDemucsはWASM版で約7分の曲に約41分【文書：[free-music-demixer](https://www.github.com/sevagh/free-music-demixer)】、WebGPU版はモデルが約126MB【文書：[HF](https://huggingface.co/monteslu/htdemucs-web-onnx)】。
+- **音源分離は第1版では使わない**：ブラウザのDemucsはWASM版で1曲に約41分（実行環境の記載なし。8並列で約9分）【文書：[free-music-demixer](https://www.github.com/sevagh/free-music-demixer)】、WebGPU版はモデルが約126MB【文書：[HF](https://huggingface.co/monteslu/htdemucs-web-onnx)】。
 
 ### 5.5 3バンドEQ
 
 - **EQ型**：BiquadFilterNodeのlowshelf＋peaking＋highshelf【文書：[MDN](https://developer.mozilla.org/docs/Web/API/BiquadFilterNode/BiquadFilterNode)】。
-- **アイソレーター型**：同じ周波数・Q=0.7071のlowpass／highpassを2段重ねて24dB/octのLinkwitz-Rileyとし、3帯域に分けてGainNodeで0〜2倍にする【推測】。足し戻すときの位相補正が要る【推測】。
+- **アイソレーター型**：Butterworthのlowpass／highpassを同じ周波数で2段重ねて24dB/octのLinkwitz-Rileyとし、3帯域に分けてGainNodeで0〜2倍にする【推測】。Web AudioではBiquadFilterNodeのlowpass／highpassのQはdB単位の共振量として読まれるので、Butterworthにするには Q = 20·log10(1/√2) ≒ −3.01 を指定する【文書：[MDN](https://developer.mozilla.org/docs/Web/API/BiquadFilterNode/Q)】。足し戻すときの位相補正（低域の経路にオールパスを入れるなど）が要る【推測】。
 - 帯域の境目の公式値は見つからなかった。出発点は約250Hzと約2.5kHz【推測】。
 - 表示：EQの形は `getFrequencyResponse()` の曲線、実際に出ている音はAnalyserNodeのスペクトル。2つを分けて重ねる。AnalyserNodeは44.1kHz・fftSize 2048だと1ビンが約21.5Hzで、キック帯は約4ビンしかない【推測・計算】。
 
@@ -224,36 +240,50 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 
 本実装の前に、小さな試作で次を確かめる。合格しなかった項目は方式を見直す。
 
+**測定の条件**：機材（機種・CPU・メモリ）、ブラウザの版、配信形態（localhost／公開先）を結果ごとに記録する。性能の項目（K4、K6、B4、E4、S1）は、矢崎の普段使いのノートPCでの値を合否に使う。
+
+**ずれの誤差の配分**：ずれ表示に出る値の誤差は、おおよそ「Aのグリッドの誤差＋Bのグリッドの誤差＋2デッキの再生位置の誤差」になる。レッスン（3.6）で±10msを判定できるよう、次のように配分する。
+
+| 誤差の源 | 目標 | 対応する項目 |
+|---|---|---|
+| 1曲のグリッド（曲の頭から終わりまで） | ±3ms | B1、B2 |
+| 1デッキの再生位置（表示上の位置と実際の音） | ±2ms | K2 |
+| 2デッキの相対表示（A対Bのずれの表示と実際） | ±3ms | S2 |
+| 合計（最悪の場合） | 約±10ms | レッスン第3章の判定幅 |
+
+数値は仮で、検証の結果を見て見直す。
+
 | 番号 | 項目 | 合格の条件 |
 |---|---|---|
-| K1 | 音程の保持 | 440Hzの正弦波を速度1.08で再生し、キーロックがオンなら440Hz、オフなら475.2Hzから、いずれも±5セント以内 |
-| K2 | 再生位置の精度 | 128BPMのクリック音源を、途中で何度も速度を変えながら5分再生し、表示上の拍と実際の音のずれが常に2ms以内 |
-| K3 | テンポ操作の細かさ | 速度を0.01%刻みで変えても、クリックノイズが出ない |
-| K4 | 操作の遅延 | 操作から音が変わるまで100ms以下で、一定 |
-| K5 | 再生中の切り替え | キーロックのオン／オフで、途切れが10ms以下、再生位置が飛ばない |
-| K6 | 負荷とメモリ | 2デッキ＋EQで10分間、Chrome・Safari・Firefoxの最新版で音切れ0回。6分の曲を3曲読み込んでも落ちない |
-| K7 | 音質 | ±8%で、ドラムの立ち上がりと歌声を元の音と聴き比べ、許容できる（主観） |
-| K8 | 頭出し | 指定した拍から再生を始めたとき、誤差±1サンプル以内（書き出して確認） |
-| B1 | 一定テンポの曲のBPM | 手持ちの4つ打ち20曲で、手で確かめた正解との差が±0.02BPM以内の曲が90%以上 |
-| B2 | グリッドのずれ | 固定グリッドで曲の最後まで、拍とのずれが±10ms以内 |
-| B3 | ダウンビート | 電子音楽10曲で、1小節目の推定が正しい曲が8曲以上（Beat This!使用時） |
+| K1 | 音程の保持 | 440Hzの正弦波を速度1.08で再生し、キーロックがオンなら440Hz、オフなら475.2Hzから、いずれも±5セント以内（4秒以上の窓でFFTし、ピークを補間して測る） |
+| K2 | 1デッキの再生位置の精度 | 128BPMのクリック音源を、途中で何度も速度を変えながら5分再生し、表示上の拍の位置と、書き出した音のクリックの位置の差が、最大で2ms以内 |
+| K3 | テンポ操作の細かさ | 速度を0.01%刻みで変えても、クリックノイズが出ない（変える前後の波形の差分を閾値で判定）。0.01%刻みの操作手段（キー操作など）も用意する |
+| K4 | 操作の遅延 | 操作から音が変わるまで平均50ms以下、ばらつき（標準偏差）10ms以下 |
+| K5 | 再生中の切り替え | キーロックのオン／オフで、書き出した波形の無音区間が10ms以下、再生位置が飛ばない |
+| K6 | 負荷とメモリ | 2デッキ＋EQで10分間、Chrome・Safari・Firefoxの最新版で音切れ0回。6分の曲を3曲読み込んだときの最大メモリ使用量を記録し、1.5GB以下 |
+| K7 | 音質 | ±8%で、ドラムの立ち上がりと歌声を元の音と聴き比べ、許容できる（主観。曲3曲で行う） |
+| K8 | 頭出し | 指定した拍から再生を始めたとき、その拍のアタックの位置の誤差が±1ms以内（書き出して確認） |
+| T1 | タグの読み取り | Mixed In Keyで解析した曲で、BPM・キー・エネルギー・キューをすべての曲で読める。BPMの小数の有無、欄の名前、キューの位置とデコード後の音の位置のずれを記録する |
+| B1 | 1曲のBPM | 手持ちの4つ打ち20曲で、DAWで最初と最後の拍の位置を手で合わせて作った正解と比べ、BPMの差が±0.003以内の曲が90%以上 |
+| B2 | グリッドのずれ | B1と同じ20曲で、手で付けた拍の位置と比べ、曲の頭から終わりまで±3ms以内の曲が90%以上 |
+| B3 | ダウンビート | 電子音楽10曲で、1小節目の推定が正しい曲が8曲以上（Beat This!使用時、またはMixed In Keyの1拍目のキュー使用時） |
 | B4 | 解析時間 | 5分の曲で、デコードから解析完了まで10秒以内。解析中も画面が止まらない |
-| B5 | ハーフ／ダブル | ドラムンベースとダウンテンポ各5曲で誤り率を記録し、×2／÷2の1操作で直る |
-| B6 | 揺れる曲の判定 | 生演奏5曲を、直線当てはめの残差で「揺れ」と判定できる |
-| E1 | 構成の区切り | ダンス曲10曲で、自分で付けた境界と±1小節で一致するF値が0.6以上 |
-| E2 | キックの検出 | 四つ打ちの本体で、拍ごとの再現率90%以上、誤検出10%以下。ハイハットは70%以上を目安 |
-| E3 | EQの形 | アイソレーターの3帯域を中央にしたとき周波数特性が±1dB以内、絞り切って−60dB以下 |
-| E4 | 再生中の負荷 | 2デッキのAnalyserNode（fftSize 4096）を60fpsで描いても音切れがない |
+| B5 | ハーフ／ダブル | ドラムンベースとダウンテンポ各5曲で、誤りの率を記録する（合否なし）。誤りは×2／÷2の1操作で直る |
+| B6 | 揺れる曲の判定 | 生演奏5曲を、直線当てはめの残差で「揺れ」と判定でき、四つ打ちの20曲を誤って「揺れ」と判定しない |
+| E1 | 構成の区切り | ダンス曲10曲で、自分で付けた境界と±1小節で一致するF値が0.6以上（文献のF値は±0.5秒の基準なので、そのまま比べられない） |
+| E2 | キックの検出 | 四つ打ちの本体（手で範囲を指定）で、手で付けた拍ごとのキックの有無と比べ、再現率90%以上、誤検出10%以下。ハイハットは70%以上を目安（記録のみ） |
+| E3 | EQの形 | アイソレーター型で3帯域のゲインを1.0にしたとき、20Hz〜20kHzの周波数特性が±1dB以内、各帯域を0にしたときその帯域の中心で−60dB以下。EQ型は、中央で平坦か、−26dBまで下げたときの特性を記録する |
+| E4 | 再生中の負荷 | 2デッキのAnalyserNode（fftSize 2048）を60fpsで描いても音切れがない |
 | S1 | 保存 | 再読み込み後、ハッシュで照合して解析を省ける。10MBの曲のSHA-256が1秒以内 |
-| S2 | ずれ表示の正しさ | 出力の遅延を補正したうえで、表示のmsと実際のずれの差が5ms以内（基準音源を使って測る） |
+| S2 | 2デッキの相対表示の精度 | 同じクリック音源を2デッキで、ずれを既知の量（0、5、20ms）にして鳴らし、表示のmsと実際のずれの差が±3ms以内 |
 
 検証用の曲は、矢崎の手持ちのファイルから選ぶ。
 
 ## 7. 既存のツールとの違い
 
-- 演奏用のDJソフトは「今この瞬間」の2デッキを見せる。DJ.Studioは事前にタイムラインで編集するソフトで、演奏の練習には使えない【文書：[DJ.Studio](https://dj.studio/fl/dj-mixes)】。
+- 演奏用のDJソフトは「今この瞬間」の2デッキを見せる。DJ.Studioは事前にタイムラインで編集するソフトで、生演奏の練習用ではない【文書：[DJ.Studio](https://dj.studio/fl/dj-mixes)】。
 - dj-anatomyは、実際に演奏した記録をそのまま階段状の「引き」の図にし、つなぎを「寄り」で見直せる。
-- 帯域の受け渡しを図で見せる例は研究（Kim ほか、NIME 2021）にあり、教材にしたものは見つからなかった【文書：[コード](https://github.com/mir-aidj/transition-analysis)】。
+- 帯域の受け渡しを図で見せる例は研究（Kim ほか、NIME 2021）にある【文書：[コード](https://github.com/mir-aidj/transition-analysis)】。教材にしたものは、事例調査の範囲では見つからなかった【推測】。
 - 参考にした慣習：3色の波形とEQの反映（Serato）、フレーズの色帯（rekordbox【文書：[rekordbox](https://rekordbox.com/en/feature/djing/)】）、テンポ合わせの練習課題（AlphaTheta Web DJ experience【文書：[AlphaTheta](https://alphatheta.com/en/landing/dj-experience/mix/)】）。
 - 見た目は、X上の動画「SAMPLE STUDIES」（NewJeans「Supernatural」の元ネタ分析）の、A／Bの色分け、ミリ秒の比の図、拍レーン、一行解説を参考にした。
 
@@ -266,7 +296,9 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 | Meyda | 特徴量 | MIT | 使う候補 |
 | signalsmith-stretch | キーロックと再生 | MIT | 使う（検証K1〜K8で確認） |
 | Vibes | 構成の参考 | MIT | 読む |
-| SoundTouchJS（audio-worklet 2.x） | キーロック | MPL-2.0（以前はLGPL-2.1。調査によって記載が分かれたので、使う前にLICENSEファイルで確認） | 予備 |
+| onnxruntime-web | Beat This!を動かす | MIT | Beat This!を採る場合 |
+| タグを読むライブラリ（music-metadataなど） | Mixed In Keyのタグ、GEOB | 調査中 | T1で判断。SeratoのGEOBの中身は非公開の形式で、解析された情報に頼る |
+| SoundTouchJS（audio-worklet 2.x） | キーロック | MPL-2.0（2.0.3のpackage.jsonで確認。以前の版はLGPL-2.1） | 予備 |
 | essentia.js、Mixxx、rubberband-wasm | 参照 | AGPL／GPL | 読むだけ |
 | MIXI | 参照 | 非商用ライセンス | 読むだけ |
 
@@ -279,7 +311,12 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 5. キーボード操作の割り当て。
 6. A・Bの配色と3色波形の両立、和欧混植の表示。
 7. 音の出力遅延の補正方法（ずれ表示の信頼性に直結。S2で検証）。
-8. BPM検出をweb-audio-beat-detectorとBeat This!のどちらにするか（B1〜B4で比較）。
+8. BPMと1拍目を、Mixed In Keyのタグ、web-audio-beat-detector、Beat This!のどれでまかなうか（T1、B1〜B4で比較）。
+9. ヘッドホンでの事前確認（モニター）。第1版では持たない案だが、ビートマッチの練習の流れが実際のDJと変わる。入れるなら、マルチチャンネルの出力機器か `setSinkId` で出力先を2つに分ける必要があり、ブラウザ差の検証が要る。
+10. シンクの方式（テンポだけ合わせるか、位相まで合わせるか）、CUEの振る舞い（CDJ式か、単なる頭出しか）、ナッジの量と上限。
+11. 一行解説の判定条件（「点が流れている」「低域が重なっている」のしきい値）。
+12. 読み込める形式のブラウザ差（m4a/AAC、FLAC、Oggなど）と、読めなかったときの表示。
+13. 書体の配信（自分のサイトに置くか、Google Fontsから読むか。後者は外部への通信になる）。いずれもOFLの想定。
 
 ## 9. 次の段階：技術検証の進め方
 
@@ -288,7 +325,8 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 | 試作 | 確かめる項目 | 依存 |
 |---|---|---|
 | spikes/keylock | K1〜K8 | なし |
-| spikes/beatgrid | B1〜B6、S1 | なし |
+| spikes/tags | T1 | Mixed In Keyで解析した曲 |
+| spikes/beatgrid | B1〜B6、S1 | 手持ちの曲。T1の結果で範囲を絞る |
 | spikes/bars-and-onsets | E1、E2 | beatgridの結果（拍の位置）。それまでは手で入れた拍で進める |
 | spikes/eq | E3 | なし |
 | spikes/latency | S2、E4 | keylockの再生経路 |

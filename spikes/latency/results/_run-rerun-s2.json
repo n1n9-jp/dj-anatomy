@@ -1,0 +1,10 @@
+{
+  "chrome": "Chrome/158.0.8127.107",
+  "cpus": 2,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "platform": "linux 6.18.44-fc-v2836",
+  "memGB": 8,
+  "quick": false,
+  "startedAt": "2026-12-18T13:24:16.557Z",
+  "finishedAt": "2026-12-18T13:25:19.865Z"
+}

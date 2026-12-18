@@ -80,4 +80,7 @@ export interface DebugApi {
   ready: Promise<void>; state(): AppState; loadUrl(d: DeckId, url: string): Promise<void>;
   outputNow(): Sec; offsetMs(): Ms | null; offsetHistory(): { beat: number; ms: Ms }[];
   positions(): Record<DeckId, Sec | null>;
+  play(d: DeckId, fromSec?: Sec, at?: Sec): Promise<void>; // fromSec は曲内の秒。at は outputNow() と同じ時間軸。省略でなるべくすぐ
+  pause(d: DeckId): Promise<void>;
+  setRate(d: DeckId, rate: number): Promise<void>;        // 1.0＝0%。state().decks[d].rate に反映
 }

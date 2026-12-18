@@ -14,7 +14,7 @@ export function createEmptyDebugApi(): DebugApi {
   const todo = (): never => { throw new Error('todo'); };
   return {
     ready: Promise.resolve(),
-    state: todo, loadUrl: todo, outputNow: todo, offsetMs: todo, offsetHistory: todo, positions: todo,
+    state: todo, loadUrl: todo, outputNow: todo, offsetMs: todo, offsetHistory: todo, positions: todo, play: todo, pause: todo, setRate: todo,
   };
 }
 

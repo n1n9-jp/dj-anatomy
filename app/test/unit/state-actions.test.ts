@@ -76,7 +76,7 @@ function setup(opts: { loader?: Loader } = {}) {
   let audioNow = 10;
   let offset = 0;
   const h = makeHelpers();
-  const loadTrack = vi.fn((f: File, o: { isCurrent(): boolean }) => {
+  const loadTrack = vi.fn((f: File, o: { deck: DeckId; isCurrent(): boolean }) => {
     h.isCurrents[f.name] = o.isCurrent;
     return opts.loader ? opts.loader(f, o, h) : Promise.resolve(h.loaded(mkTrack(f.name)));
   });
@@ -151,6 +151,14 @@ describe('読み込み', () => {
     expect(s.loadTrack).toHaveBeenCalledTimes(1);
     expect(s.loadTrack.mock.calls[0][1].isCurrent()).toBe(true);
     expect(loadNames(s.engines.A.calls)).toEqual(['unload', 'load:t1']);
+  });
+
+  it('loadTrack にはデッキ名が渡る（同じ File オブジェクトを A と B に続けて落としても取り違えない）', async () => {
+    const s = setup();
+    const same = file('same');
+    const [ra, rb] = await Promise.all([s.a.loadFile('A', same), s.a.loadFile('B', same)]);
+    expect([ra, rb]).toEqual(['loaded', 'loaded']);
+    expect(s.loadTrack.mock.calls.map((c) => c[1].deck).sort()).toEqual(['A', 'B']);
   });
 
   it('unload はそのデッキのエンジン呼び出しの順番待ちを通る（前の load が終わるまで始まらない）', async () => {

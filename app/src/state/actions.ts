@@ -31,8 +31,9 @@ export interface ActionDeps {
    * File → Track と AudioBuffer。I-1 が `(f, o) => loadTrack(f, clock, o)` を渡す（T-3 がこの形で作る）。
    * 解析（analysis）は待たない：返った時点で音を出せる。解析が終わったら analysis が解決する（失敗・中止は null か reject）。
    * 世代が古くなったら actions が cancel() を呼んで結果を捨てる。isCurrent() が false になったら途中でやめてよい。
+   * deck は、この読み込みがどのデッキ向けか（解析の進み具合をデッキに出すのに使う。File では引けない：同じ File を両方に落とせる）。
    */
-  loadTrack(file: File, opts: { isCurrent(): boolean }): Promise<LoadedTrack>;
+  loadTrack(file: File, opts: { deck: DeckId; isCurrent(): boolean }): Promise<LoadedTrack>;
   /** AudioContext の時刻（ctx.currentTime）。停止位置の問い合わせに使う */
   audioNow(): Sec;
   nudgeAmount?: number;
@@ -276,7 +277,7 @@ export function createActions(deps: ActionDeps): Actions {
         }));
         if (skipped || !isCurrent()) return 'stale';
         if (!unloaded) throw new Error('engine.unload failed');
-        loaded = await deps.loadTrack(file, { isCurrent });
+        loaded = await deps.loadTrack(file, { deck: d, isCurrent });
         if (!isCurrent()) { dropLoaded(); return 'stale'; }
         const { track, buffer } = loaded;
         // エンジンの load を1本ずつ順番に。順番待ちの間に古くなったものは呼ばない

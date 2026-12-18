@@ -28,7 +28,10 @@ window.decodeSong = async (i) => {
   const n = a.length, inter = new Float32Array(n * 2);
   const c0 = a.getChannelData(0), c1 = a.getChannelData(a.numberOfChannels > 1 ? 1 : 0);
   for (let k = 0; k < n; k++) { inter[2 * k] = c0[k]; inter[2 * k + 1] = c1[k]; }
-  await fetch('/out/' + i, { method: 'POST', body: inter.buffer });
+  // 大きい曲（10分超）は1回で送ると止まるので、約16MBずつ分けて送る
+  const CH = 1 << 22;
+  for (let o = 0, part = 0; o < inter.length; o += CH, part++)
+    await fetch('/out/' + i + '/' + part, { method: 'POST', body: inter.slice(o, o + CH).buffer });
   return meta;
 };
 window.ready = true;
@@ -36,19 +39,19 @@ window.ready = true;
 
 const received = {};
 const server = http.createServer((req, res) => {
-  const m = req.url.match(/^\/(song|out)\/(\d+)$/);
+  const m = req.url.match(/^\/(song|out)\/(\d+)(?:\/(\d+))?$/);
   if (req.url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(page); }
   if (m && m[1] === 'song') { res.writeHead(200, { 'content-type': 'audio/mp4' }); return fs.createReadStream(files[+m[2]]).pipe(res); }
   if (m && m[1] === 'out' && req.method === 'POST') {
     const chunks = [];
     req.on('data', c => chunks.push(c));
-    req.on('end', () => { received[+m[2]] = Buffer.concat(chunks); res.end('ok'); });
+    req.on('end', () => { (received[+m[2]] ??= [])[+(m[3] ?? 0)] = Buffer.concat(chunks); res.end('ok'); });
     return;
   }
   res.writeHead(404); res.end();
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 0, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 try {
   const p = await browser.newPage();
   await p.goto(`http://127.0.0.1:${server.address().port}/`);
@@ -58,7 +61,7 @@ try {
     const name = path.basename(files[i]).replace(/\.[^.]+$/, '');
     meta.chromeVersion = await browser.version();
     meta.file = path.basename(files[i]);
-    fs.writeFileSync(path.join(outDir, `${name}.chrome44100.f32`), received[i]);
+    fs.writeFileSync(path.join(outDir, `${name}.chrome44100.f32`), Buffer.concat(received[i]));
     fs.writeFileSync(path.join(outDir, `${name}.chrome.json`), JSON.stringify(meta, null, 2) + '\n');
     console.log(name, JSON.stringify(meta));
   }

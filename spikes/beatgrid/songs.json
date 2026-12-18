@@ -1,0 +1,14 @@
+{
+ "_note": "短い名前 → 曲ファイル（OUT_DIR に置く記号リンクの名前）。曲ファイルそのものはリポジトリの外。録音の種類はファイル名とタグからの判断（聴いて確かめたものではない）",
+ "deep":       {"title": "deep（T1 の曲）", "kind": "スタジオ（電子音楽）"},
+ "tokyo":      {"title": "tokyo（T1 の曲）", "kind": "スタジオ（電子音楽）"},
+ "iam-demo":   {"title": "I Am [Demo] (2007)", "kind": "スタジオ（デモ）"},
+ "iam-ext":    {"title": "I Am [Extended] (2007)", "kind": "スタジオ"},
+ "loveuinme":  {"title": "I love U in Me [Acoustic Version]", "kind": "スタジオ（アコースティック）"},
+ "ifyouseeme": {"title": "If You See Me", "kind": "スタジオ"},
+ "lovewemake": {"title": "The Love We Make (LIVE 2011)", "kind": "ライブ"},
+ "tina":       {"title": "Tina Turner / Let's Pretend We're Married [Live] (1984)", "kind": "ライブ"},
+ "touchme":    {"title": "Touch Me (2007)", "kind": "スタジオ"},
+ "uptown":     {"title": "Uptown／I Could Never Take…／Do Me, Baby", "kind": "ライブ・メドレー【推測】"},
+ "family":     {"title": "The Family / Miss Understood", "kind": "スタジオ"}
+}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ノートPCでの負荷確認（E4）</title>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">dj-anatomy / spike E4</p>
+    <h1>ノートPCでの負荷確認</h1>
+    <p>DJツールの試作が、このパソコンで音切れせずに動くかを確かめるページです。2曲ぶんの合成音を同時に鳴らし、EQと波形・スペクトルの描画を動かしたまま、1分か10分のあいだ、音切れの数と描画の滑らかさを測ります。</p>
+    <p class="privacy">曲やマイクは使いません。このページは外へ通信せず、結果はこの画面に出るだけです（自動では送られません）。</p>
+  </header>
+
+  <section aria-labelledby="h-todo">
+    <h2 id="h-todo"><span class="n">1</span>やること</h2>
+    <ol class="todo">
+      <li>長さを選ぶ。まず「1分」、問題がなければ「10分」。</li>
+      <li>スピーカーかイヤホンの音量を小さめにして、「開始」を押す。音が鳴ります。</li>
+      <li>終わるまで、<b>このタブを開いたまま</b>待つ。ほかのタブやアプリに切り替えたり、ふたを閉じたりしない。</li>
+      <li>「結果」に出た文字列を「コピー」して、チャットに貼る。</li>
+    </ol>
+    <p class="note">電源につないでいるか、バッテリーかは、ふだん使う状態のままで構いません（結果に書かれます）。耳で途切れが聞こえたら、貼るときに書き添えてください。</p>
+  </section>
+
+  <section aria-labelledby="h-set">
+    <h2 id="h-set"><span class="n">2</span>長さと音量</h2>
+    <fieldset class="seg" id="lenGroup">
+      <legend class="vh">測る長さ</legend>
+      <label><input type="radio" name="len" value="1" checked><span>1分</span></label>
+      <label><input type="radio" name="len" value="10"><span>10分</span></label>
+    </fieldset>
+    <div class="volrow">
+      <label for="vol" class="vollabel">音量</label>
+      <input type="range" class="seek" id="vol" min="0" max="100" step="1" value="30" aria-label="音量">
+      <span class="mono volval" id="volVal">30%</span>
+    </div>
+    <div class="btns">
+      <button type="button" id="start" class="primary">▶ 開始</button>
+      <button type="button" id="stop" disabled>■ 止める</button>
+    </div>
+    <p class="state" id="status" role="status">待機中。長さを選んで「開始」を押してください。</p>
+  </section>
+
+  <section aria-labelledby="h-prog">
+    <h2 id="h-prog"><span class="n">3</span>経過</h2>
+    <div class="bar" role="progressbar" aria-label="進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barWrap"><div id="barFill"></div></div>
+    <p class="time mono"><span id="elapsed">0:00</span> <span class="sub">/ <span id="planned">1:00</span></span></p>
+    <dl class="live mono" id="live">
+      <div><dt>音切れ</dt><dd id="lvUnder">—</dd></div>
+      <div><dt>描画</dt><dd id="lvFps">—</dd></div>
+      <div><dt>最長の間隔</dt><dd id="lvMax">—</dd></div>
+      <div><dt>メモリ</dt><dd id="lvMem">—</dd></div>
+    </dl>
+    <canvas id="viz" width="960" height="320" aria-label="2デッキの波形とスペクトル（負荷のために描いています）"></canvas>
+  </section>
+
+  <section aria-labelledby="h-res">
+    <h2 id="h-res"><span class="n">4</span>結果</h2>
+    <textarea id="result" readonly rows="15" spellcheck="false" aria-label="結果の文字列" placeholder="（測定が終わると、ここに結果の文字列が出ます）"></textarea>
+    <div class="btns">
+      <button type="button" id="copy" class="primary" disabled>結果をコピー</button>
+    </div>
+    <p class="state" id="copyState" role="status"></p>
+    <p class="note">「音切れ」は、ブラウザが数えた音声の途切れ（<code>AudioContext.playbackStats</code>）です。Chrome・Edge では数えられます。数えられないブラウザでは「取れない」と出ます。</p>
+  </section>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

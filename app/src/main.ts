@@ -26,6 +26,10 @@ import { mountOffsetMeter, type OffsetHistoryPoint, type OffsetMeterProps, type 
 import { mountOverview, type OverviewPlay, type OverviewProps } from './ui/overview';
 import { mountWaveformView, type WaveformViewProps } from './ui/waveformView';
 
+/** ?test のときだけ window.__djPlays に置く、引きの区間の覗き窓（E2E 用。DebugApi には入れない） */
+declare global { interface Window { __djPlays?: () => OverviewPlayRec[] } }
+interface OverviewPlayRec { deck: DeckId; trackId: string; setStartSec: Sec; setEndSec: Sec | null; trackStartSec: Sec; rate: number }
+
 const DECKS: readonly DeckId[] = ['A', 'B'];
 /** 寄りの波形の幅（実時間の秒）。曲の中の秒では × rate（拍を合わせたら A と B の拍の間隔が画面で同じになる） */
 const WINDOW_SEC = 16;
@@ -302,7 +306,7 @@ async function boot(): Promise<DebugApi> {
   // ---------------------------------------------------------------------------------------------
   // 引き：セットの記録（play／stop／cue／load）から曲の区間を作る
 
-  interface PlayRec { deck: DeckId; trackId: string; setStartSec: Sec; setEndSec: Sec | null; trackStartSec: Sec; rate: number }
+  type PlayRec = OverviewPlayRec;
   const plays: PlayRec[] = [];
   const openPlay: Record<DeckId, PlayRec | null> = { A: null, B: null };
   let evIndex = 0;
@@ -489,7 +493,10 @@ async function boot(): Promise<DebugApi> {
 
   // ---------------------------------------------------------------------------------------------
   // E2E の接点（?test のときだけ window.__dj に置かれる。置くのはファイルの末尾）
-  if (isTestMode()) installPerf(perf);
+  if (isTestMode()) {
+    installPerf(perf);
+    window.__djPlays = () => plays.map((p) => ({ ...p }));
+  }
   return {
     ready: Promise.resolve(),
     state: () => store.get(),

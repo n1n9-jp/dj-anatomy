@@ -61,13 +61,16 @@ $('file').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   const my = ++loadToken;
+  let step = '音声の準備';
   const c = ensureCtx();
   c.resume();
   halt();
   setLoaded(false);
   $('fileState').textContent = `読み込み中… ${file.name}`;
   try {
+    step = 'ファイルの読み込み';
     const arr = await file.arrayBuffer();
+    step = '曲のデコード';
     const decoded = await c.decodeAudioData(arr);
     if (my !== loadToken) return;
     if (node) {
@@ -76,6 +79,7 @@ $('file').addEventListener('change', async (e) => {
       old.dropBuffers().catch(() => {});
       old.disconnect();
     }
+    step = 'キーロック処理の起動';
     const n = await SignalsmithStretch(c, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
     const chans = [0, 1].map((i) => decoded.getChannelData(i % decoded.numberOfChannels).slice());
     await n.addBuffers(chans, chans.map((a) => a.buffer));
@@ -93,7 +97,9 @@ $('file').addEventListener('change', async (e) => {
   } catch (err) {
     if (my !== loadToken) return;
     buf = null;
-    $('fileState').textContent = `読み込めませんでした（${file.name}）。mp3 か m4a のファイルを選び直してください。`;
+    const ua = navigator.userAgent;
+    const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'その他';
+    $('fileState').textContent = `読み込めませんでした（${file.name}）。止まった段階：${step}／${err?.name || ''}: ${err?.message || err}／ブラウザ：${browser}、ページの開き方：${location.protocol}`;
     console.error(err);
   }
 });

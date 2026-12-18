@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// dump-tags.mjs — MP3 のタグを全部書き出して確かめるための調査用スクリプト（依存ライブラリなし、Node 18+）
+// dump-tags.mjs — MP3 と MP4（m4a）のタグを全部書き出して確かめるための調査用スクリプト（依存ライブラリなし、Node 18+）
 //
 // 使い方:
-//   node dump-tags.mjs 曲.mp3 [曲2.mp3 ...]        人が読む形式
+//   node dump-tags.mjs 曲.mp3 [曲2.m4a ...]        人が読む形式（mp3 と m4a は中身で見分ける）
 //   node dump-tags.mjs --json 曲.mp3 > out.json      JSON で書き出す
 //   node dump-tags.mjs --save-geob 曲.mp3            GEOB の中身を「曲.mp3.geob/説明文.bin」に保存（後で別ツールで照合する用）
 //
-// 出力するもの:
+// 出力するもの（m4a）:
+//   - ilst の全アイテム（自由形式「----」は mean/name/data）。MIK の base64 JSON（beatgrid, cuepoints, key, energy）と
+//     Serato の markers / markersv2 は解読する。iTunSMPB（先頭遅延・末尾パディング）、edts/elst、mdhd、stts の合計
+// 出力するもの（mp3）:
 //   - ID3v2 の全フレーム（テキスト、TXXX、COMM、GEOB、PRIV、APIC など）
 //   - GEOB: 説明文・MIME・サイズ・先頭バイト。Serato 形式（Markers2 / Markers_ / BeatGrid / Autotags / Analysis）は解読
 //     説明文が Serato 以外の GEOB（MIK の "CuePoints" など）は、base64 → JSON を試す
@@ -453,17 +456,211 @@ function show(file, r) {
 }
 const indent = (s, n) => s.split('\n').map(l => ' '.repeat(n) + l).join('\n');
 
+
+// ---------- MP4（m4a） ----------
+// iTunes 形式のメタデータ: moov > udta > meta(フルボックス) > ilst > 各アイテム > data
+//   自由形式のアイテム「----」は mean（名前空間）・name（名前）・data の3つの子ボックスを持つ
+//   data: 型 u32BE（1=UTF-8, 21=符号付き整数, 13=JPEG, 14=PNG, 0=バイナリ）| ロケール u32 | 値
+// MIK は mean=com.apple.iTunes に name=beatgrid / cuepoints / key / energy（base64 の JSON）、
+//   markers / markersv2（Serato 形式。base64 の中に "application/octet-stream\0\0説明\0本体"）を書く。
+const MP4_CONTAINERS = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'udta', 'edts', 'ilst', 'dinf']);
+function mp4Boxes(buf, start, end) {
+  const out = [];
+  let p = start;
+  while (p + 8 <= end) {
+    let size = be32(buf, p);
+    const type = new TextDecoder('latin1').decode(buf.subarray(p + 4, p + 8));
+    let hdr = 8;
+    if (size === 1) { size = be32(buf, p + 8) * 2 ** 32 + be32(buf, p + 12); hdr = 16; }
+    else if (size === 0) size = end - p;
+    if (size < hdr || p + size > end) break;
+    out.push({ type, start: p, hdr, end: p + size });
+    p += size;
+  }
+  return out;
+}
+function parseMP4(buf) {
+  const r = { boxes: [], ilst: [], editList: [], tracks: [] };
+  const walk = (start, end, path) => {
+    for (const b of mp4Boxes(buf, start, end)) {
+      const pth = path ? `${path}/${b.type}` : b.type;
+      const body = b.start + b.hdr;
+      if (!pth.includes('ilst/')) r.boxes.push(`${pth} (${b.end - b.start})`);
+      if (b.type === 'meta') walk(body + 4, b.end, pth); // フルボックス
+      else if (b.type === 'ilst') { r.ilst.push(...parseIlst(buf, body, b.end)); }
+      else if (MP4_CONTAINERS.has(b.type)) {
+        if (b.type === 'trak') r.tracks.push({});
+        walk(body, b.end, pth);
+      } else if (b.type === 'mdhd') {
+        const v = buf[body];
+        const ts = v === 1 ? be32(buf, body + 20) : be32(buf, body + 12);
+        const dur = v === 1 ? be32(buf, body + 24) * 2 ** 32 + be32(buf, body + 28) : be32(buf, body + 16);
+        Object.assign(r.tracks.at(-1), { timescale: ts, duration: dur, durationSec: dur / ts });
+      } else if (b.type === 'hdlr') {
+        r.tracks.at(-1) && (r.tracks.at(-1).handler = ascii(buf.subarray(body + 8, body + 12)));
+      } else if (b.type === 'stsd') {
+        r.tracks.at(-1).codec = ascii(buf.subarray(body + 12, body + 16));
+      } else if (b.type === 'stts') {
+        const n = be32(buf, body + 4);
+        let samples = 0, ticks = 0;
+        for (let i = 0; i < n; i++) { const c = be32(buf, body + 8 + i * 8), d = be32(buf, body + 12 + i * 8); samples += c; ticks += c * d; }
+        Object.assign(r.tracks.at(-1), { frames: samples, sttsTicks: ticks });
+      } else if (b.type === 'elst') {
+        const v = buf[body], n = be32(buf, body + 4);
+        for (let i = 0, q = body + 8; i < n; i++) {
+          const segDur = v === 1 ? be32(buf, q) * 2 ** 32 + be32(buf, q + 4) : be32(buf, q);
+          let mediaTime = v === 1 ? be32(buf, q + 8) * 2 ** 32 + be32(buf, q + 12) : be32(buf, q + 4);
+          if (v === 0 && mediaTime === 0xffffffff) mediaTime = -1;
+          r.editList.push({ track: r.tracks.length - 1, segmentDuration: segDur, mediaTime });
+          q += v === 1 ? 20 : 12;
+        }
+      }
+    }
+  };
+  walk(0, buf.length, '');
+  return r;
+}
+function parseIlst(buf, start, end) {
+  const items = [];
+  for (const it of mp4Boxes(buf, start, end)) {
+    const item = { atom: it.type };
+    for (const c of mp4Boxes(buf, it.start + it.hdr, it.end)) {
+      const b = buf.subarray(c.start + c.hdr, c.end);
+      if (c.type === 'mean') item.mean = new TextDecoder().decode(b.subarray(4));
+      else if (c.type === 'name') item.name = new TextDecoder().decode(b.subarray(4));
+      else if (c.type === 'data') {
+        const type = be32(b, 0) & 0xffffff, v = b.subarray(8);
+        item.dataType = type;
+        if (type === 1) item.value = new TextDecoder().decode(v);
+        else if (type === 21 || (type === 0 && ['tmpo', 'cpil', 'trkn', 'disk'].includes(it.type))) {
+          item.value = it.type === 'trkn' || it.type === 'disk' ? [be16(v, 2), be16(v, 4)] : v.length === 1 ? v[0] : v.length === 2 ? be16(v, 0) : be32(v, 0);
+        } else { item.bytes = v.length; item.head = hex(v, 16); item.data = v; }
+      }
+    }
+    item.key = item.atom === '----' ? `----:${item.mean}:${item.name}` : item.atom;
+    if (typeof item.value === 'string') item.decoded = decodeMP4Free(item.name || item.atom, item.value);
+    items.push(item);
+  }
+  return items;
+}
+// 自由形式の値を解読: Serato（base64 の中に MIME と説明の見出し）→ decodeGEOB、ほかは base64 の JSON を試す
+function decodeMP4Free(name, value) {
+  const b64 = value.replace(/\s/g, '');
+  if (b64.length >= 8 && /^[A-Za-z0-9+/]+=*$/.test(b64)) {
+    const raw = new Uint8Array(Buffer.from(b64, 'base64'));
+    const mime = 'application/octet-stream\0\0';
+    if (ascii(raw.subarray(0, mime.length)) === mime) {
+      let e = mime.length;
+      while (e < raw.length && raw[e] !== 0) e++;
+      const desc = ascii(raw.subarray(mime.length, e));
+      const payload = raw.subarray(e + 1);
+      // MP4 版の Markers_ は ID3 版と並びが違う。MIK は説明を "Serato Markers2" のまま書く（中身の版 02 05 で見分ける）
+      const kind = payload[0] === 0x02 && payload[1] === 0x05 ? 'Serato Markers_ (MP4)' : desc;
+      return { seratoDescription: desc, seratoKind: kind, ...(kind === 'Serato Markers_ (MP4)' ? parseSeratoMarkersMP4(payload) : decodeGEOB(desc, payload)) };
+    }
+    return tryGenericDecode(new TextEncoder().encode(value));
+  }
+  return undefined;
+}
+// Serato Markers_（MP4 版）: 02 05 | 件数 u32BE | 19バイト×件数 | トラック色 4バイト
+//   各項目: start u32BE ms (ffffffff=なし) | end u32BE | 00 | ffffffff | 00 R G B | type u8 (1=cue, 3=loop) | locked u8
+//   （Holzhaus の資料にもとづく。MIK の実ファイルで CuePoints と一致することを確かめた）
+function parseSeratoMarkersMP4(d) {
+  const n = be32(d, 2), out = { version: [d[0], d[1]], count: n, entries: [] };
+  let p = 6;
+  for (let i = 0; i < n && p + 19 <= d.length; i++, p += 19) {
+    const s = be32(d, p), e = be32(d, p + 4);
+    if (s === 0xffffffff) continue;
+    out.entries.push({ slot: i, type: d[p + 17], startMs: s, endMs: e === 0xffffffff ? null : e, time: msFmt(s), color: rgb(d[p + 14], d[p + 15], d[p + 16]), locked: !!d[p + 18] });
+  }
+  if (p + 4 <= d.length) out.trackColor = rgb(d[p + 1], d[p + 2], d[p + 3]);
+  return out;
+}
+// iTunSMPB: " 00000000 先頭遅延 末尾パディング 元のサンプル数 …"（16進）
+function parseITunSMPB(s) {
+  const w = s.trim().split(/\s+/).map(x => parseInt(x, 16));
+  if (w.length < 4) return undefined;
+  return { priming: w[1], padding: w[2], originalSamples: w[3] };
+}
+function summarizeMP4(m, sr) {
+  const get = n => m.ilst.find(i => i.name === n || i.atom === n);
+  const s = {};
+  const audio = m.tracks.find(t => t.handler === 'soun') || m.tracks[0];
+  if (audio) {
+    s.audioTrack = { codec: audio.codec, timescale: audio.timescale, frames: audio.frames, sttsSamples: audio.sttsTicks, durationSec: audio.durationSec };
+    const el = m.editList.filter(e => e.track === m.tracks.indexOf(audio));
+    if (el.length) s.audioTrack.editList = el;
+  }
+  const smpb = get('iTunSMPB');
+  if (smpb) {
+    const g = parseITunSMPB(smpb.value);
+    s.iTunSMPB = g;
+    const rate = audio?.timescale || sr || 44100;
+    if (g) {
+      g.primingMs = +(g.priming / rate * 1000).toFixed(3);
+      g.gaplessDurationSec = +(g.originalSamples / rate).toFixed(6);
+      if (audio?.sttsTicks) g.sumCheck = `priming+original+padding=${g.priming + g.originalSamples + g.padding}, stts の合計=${audio.sttsTicks}`;
+    }
+  }
+  const bg = get('beatgrid')?.decoded?.base64json;
+  if (bg) {
+    const b = bg.beats || [];
+    const d = b.slice(1).map((x, i) => x - b[i]);
+    const mean = d.reduce((a, x) => a + x, 0) / (d.length || 1);
+    s.beatgrid = {
+      source: bg.source, algorithm: bg.algorithm, tempo: bg.tempo, beats: b.length,
+      firstBeatSec: b[0], lastBeatSec: b.at(-1), meanIntervalSec: mean, bpmFromMeanInterval: 60 / mean,
+      maxIntervalDeviationMs: d.length ? +(Math.max(...d.map(x => Math.abs(x - mean))) * 1000).toFixed(6) : undefined,
+    };
+  }
+  const cp = get('cuepoints')?.decoded?.base64json;
+  if (cp) s.cuepoints = (cp.cues || []).map(c => ({ name: c.name, timeMs: c.time, time: msFmt(c.time) }));
+  for (const k of ['key', 'energy']) { const j = get(k)?.decoded?.base64json; if (j) s[k] = j; }
+  for (const k of ['initialkey', 'energylevel', '©cmt', 'tmpo']) { const v = get(k)?.value; if (v !== undefined) s[k] = v; }
+  return s;
+}
+function showMP4(file, r) {
+  const L = s => console.log(s);
+  L(`\n===== ${file}  (${r.fileSize} bytes, MP4)`);
+  L('\n--- 要約');
+  for (const [k, v] of Object.entries(r.summary)) L(`  ${k}: ${JSON.stringify(v)}`);
+  L('\n--- ilst の全アイテム');
+  for (const it of r.mp4.ilst) {
+    const v = it.value !== undefined ? JSON.stringify(typeof it.value === 'string' && it.value.length > 100 ? it.value.slice(0, 100) + '…' : it.value) : `${it.bytes} bytes [${it.head}]`;
+    L(`  ${it.key} (type ${it.dataType}) ${v}`);
+    if (it.decoded) {
+      const { entries, base64json, ...rest } = it.decoded;
+      if (base64json) {
+        const j = { ...base64json };
+        if (Array.isArray(j.beats)) j.beats = `[${j.beats.length} 個: ${j.beats.slice(0, 3).join(', ')}, …, ${j.beats.at(-1)}]`;
+        L(`       base64→JSON: ${JSON.stringify(j)}`);
+      }
+      const restShown = Object.fromEntries(Object.entries(rest).filter(([k]) => !['base64decodedHead'].includes(k)));
+      if (Object.keys(restShown).length && !base64json) L(`       解読: ${JSON.stringify(restShown)}`);
+      for (const e of entries || []) L(`         ${JSON.stringify(e)}`);
+    }
+  }
+  L('\n--- ボックス構成（ilst の中は省略）');
+  L(r.mp4.boxes.map(b => '  ' + b).join('\n'));
+}
+
 // ---------- main ----------
 const args = process.argv.slice(2);
 const asJSON = args.includes('--json'), saveGeob = args.includes('--save-geob');
 const files = args.filter(a => !a.startsWith('--'));
 if (!files.length) {
-  console.error('usage: node dump-tags.mjs [--json] [--save-geob] file.mp3 ...');
+  console.error('usage: node dump-tags.mjs [--json] [--save-geob] file.mp3/file.m4a ...');
   process.exit(1);
 }
 const all = [];
 for (const file of files) {
   const buf = new Uint8Array(readFileSync(file));
+  if (ascii(buf.subarray(4, 8)) === 'ftyp') {
+    const mp4 = parseMP4(buf);
+    const r = { file, fileSize: buf.length, format: 'mp4', mp4, summary: summarizeMP4(mp4) };
+    if (asJSON) all.push(r); else showMP4(file, r);
+    continue;
+  }
   // ID3v2 が複数並ぶことがあるので続けて読む
   const tags = [];
   let off = 0;

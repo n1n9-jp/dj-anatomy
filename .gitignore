@@ -1,3 +1,12 @@
 node_modules/
 .DS_Store
 *.log
+# 曲ファイルとその派生物（著作物）はコミットしない
+*.m4a
+*.mp3
+*.aac
+*.wav
+*.flac
+*.f32
+*.geob/
+__pycache__/

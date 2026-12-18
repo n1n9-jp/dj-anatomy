@@ -194,6 +194,17 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
   - `schedule({input, rate, semitones, output})` で、入力位置・速度・音程をAudioContextの時刻を指定して変えられる。`inputTime` で現在の入力位置が取れる。`latency()` はライブ入力のモードでの遅延で、バッファを再生するモードではノードが自分の遅延を補正する【文書：[README](https://unpkg.com/signalsmith-stretch@1.3.2/README.md)】。メインスレッドで読む `inputTime` は少し古い値なので、`getOutputTimestamp()` などで外挿する【推測】。
   - キーロックがオンなら `semitones=0`、オフなら `semitones=12·log2(rate)` としてレコードと同じ振る舞いにする。経路が1本のままなので、切り替えで再生位置が飛ばない【推測】。
   - 品質は0.75〜1.5倍で最も良いと作者が明記【文書：[C++版のREADME](https://github.com/Signalsmith-Audio/signalsmith-stretch)】。DJで使う±8〜16%（0.84〜1.16倍）は、この範囲に入る。
+- **検証K1〜K8の結果（2026年12月18日、ヘッドレスChrome 158・Linux・2コア・48kHzで実行して確認。詳細は [docs/spikes/keylock.md](spikes/keylock.md)）**：案Aはおおむね使える。
+  - 合格：K3（0.01%刻みでノイズなし）、K5（切り替えの途切れ0ms、位置の変化±2.1ms以内。ただし数msのあいだ音量が−10dB落ちる）、K8（0.1秒以上先に予約すれば、ずれ0.005サンプル）。
+  - 条件つき：K1は1.08倍でオン+1.5セント、オフ+3.8セントで合格。ただし既定の設定では出力が約+0.4Hz高くなり、110Hzでは+7.0セントで不合格。`preset:'cheaper'` にすると、このずれは消えるが、キーロックオフで最大+8.2セントずれる。原因は未特定。
+  - 不合格（僅差）：K2。速度が一定でも0〜+2.3ms、速度を変えた直後は最大±5.7msずれる。速度の変更を70ms先に予約すれば、全体で±2.3ms以内に収まる。`inputTime − latency()` から求めた位置は−14〜+6ms（変更直後は−118ms）ずれるので、表示には使えない。
+  - 一部：K4は操作から音の変化まで平均66ms（49〜83ms）。K6はChromeで10分間音切れ0回、ただし6分の曲3曲でメモリが約1GB増えた（Safari・Firefoxは未確認）。K7は数値上、ドラムの立ち上がりが1.0msから3〜5msに鈍る。耳での確認は未実施（聴き比べのページ `spikes/keylock/listen.html`）。
+  - **方針**：
+    - 再生位置の表示は、`inputTime` ではなく、`schedule()` で予約した区間（いつから、どの位置を、どの速度で）から計算する。
+    - 速度の変更は70ms先に、頭出しは0.1秒以上先に予約する（操作の反応は遅くなるが、位置の精度を優先する）。
+    - 設定（既定かcheaperか）は、K7の聴き比べで決める。
+    - メモリの対策（使っていない曲の音声を手放す、Worker用のコピーを解析後に捨てる）を、本実装で必ず入れる。
+  - ライブラリのくせ：`numberOfInputs: 0` で作ると無音になる（1にする）。先の時刻への予約を2つ重ねると1つ目が消える。`inputTime` は `schedule()` の直後だけ基準の違う値になる。
 - **比較用（案B）**：AudioBufferSourceNodeで速度を変え、SoundTouchJSの音程補正ノード（`@soundtouchjs/audio-worklet`、MPL-2.0）を後ろにつなぐ【文書：[README](https://cdn.jsdelivr.net/npm/@soundtouchjs/audio-worklet@2.0.3/README.md)】。案Aが検証に通らなかったときの予備。
 - **メモリ**：6分のステレオ曲を48kHz・float32で持つと1曲あたり約138MB【推測・計算】。しかも1曲の音声は、メインスレッドのAudioBuffer、signalsmithに `addBuffers()` で渡すコピー、解析用にWorkerへ渡すコピー、ハッシュ計算用の `file.arrayBuffer()` と、複数の場所に同時に存在しうる。1曲で300〜500MBになりうるので、コピーごとに持ち主と解放のタイミング（`dropBuffers`、Transferableでの受け渡し）を決める。検証K6で最大メモリ使用量を測る。
 

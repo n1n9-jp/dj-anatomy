@@ -1,0 +1,7 @@
+/* フォーカスの輪（outline）の出し分け。ui/focus.ts が <html data-input="pointer|keyboard"> を付ける。
+   キーボード（Tab）で動いているあいだは、いつもどおり :focus-visible の輪が出る。
+   マウス・タッチで触ったあと（ファイル選択のあと、DJ のキーを押したあとも含む）は、輪を出さない。
+   ブラウザは、クリックでフォーカスが付いたボタンでも、そのあとキーを押す・ファイル選択が閉じてフォーカスが戻ると
+   :focus-visible 扱いにして輪を描く。それが使い方の手順の強調（.guide-target、3px の輪）と見分けにくいので消す。
+   .guide-target は除く（その輪は消さない）。 */
+html[data-input="pointer"] :focus-visible:not(.guide-target) { outline: none; }

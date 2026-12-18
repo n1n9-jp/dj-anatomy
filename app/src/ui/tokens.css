@@ -15,6 +15,10 @@
   --wave-low: #B0553D;
   --wave-mid: #C9A24A;
   --wave-high: #5C8DA6;
+  --drift-ok: #BDB6A3;       /* ずれの帯：グリッドと音が合っている */
+  --drift-off: #B3261E;      /* ずれの帯：グリッドと音がずれている */
+  --drift-unknown: #7A7466;  /* ずれの帯：判定できない */
+  --error: #9A2B1F;          /* エラーの文字 */
 
   /* 書体：システムの書体のみ */
   --font-serif: ui-serif, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;

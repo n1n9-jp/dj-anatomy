@@ -1,0 +1,143 @@
+{
+  "configure": null,
+  "rate": 1.08,
+  "toggles": 12,
+  "everySec": 0.5,
+  "perToggle": [
+    {
+      "t": 1,
+      "to": "オフ",
+      "minLevelDb": -6.5900618372531525,
+      "silentMs": 0,
+      "settleMs": 80
+    },
+    {
+      "t": 1.5013333333333334,
+      "to": "オン",
+      "minLevelDb": -9.748740651407758,
+      "silentMs": 0,
+      "settleMs": 80
+    },
+    {
+      "t": 2,
+      "to": "オフ",
+      "minLevelDb": -6.973042042183216,
+      "silentMs": 0,
+      "settleMs": 70
+    },
+    {
+      "t": 2.501333333333333,
+      "to": "オン",
+      "minLevelDb": -10.12803229642255,
+      "silentMs": 0,
+      "settleMs": 70
+    },
+    {
+      "t": 3,
+      "to": "オフ",
+      "minLevelDb": -6.934763039198522,
+      "silentMs": 0,
+      "settleMs": 60
+    },
+    {
+      "t": 3.501333333333333,
+      "to": "オン",
+      "minLevelDb": -10.189556043772455,
+      "silentMs": 0,
+      "settleMs": 60
+    },
+    {
+      "t": 4,
+      "to": "オフ",
+      "minLevelDb": -6.799929061410541,
+      "silentMs": 0,
+      "settleMs": 80
+    },
+    {
+      "t": 4.501333333333333,
+      "to": "オン",
+      "minLevelDb": -9.87710222590858,
+      "silentMs": 0,
+      "settleMs": 80
+    },
+    {
+      "t": 5,
+      "to": "オフ",
+      "minLevelDb": -6.974614779673885,
+      "silentMs": 0,
+      "settleMs": 70
+    },
+    {
+      "t": 5.501333333333333,
+      "to": "オン",
+      "minLevelDb": -10.131894568942421,
+      "silentMs": 0,
+      "settleMs": 70
+    },
+    {
+      "t": 6,
+      "to": "オフ",
+      "minLevelDb": -7.3144591319614065,
+      "silentMs": 0,
+      "settleMs": 60
+    },
+    {
+      "t": 6.501333333333333,
+      "to": "オン",
+      "minLevelDb": -10.199995707743959,
+      "silentMs": 0,
+      "settleMs": 60
+    }
+  ],
+  "maxSilentMs": 0,
+  "minLevelDb": -10.199995707743959,
+  "clickErrBefore": {
+    "n": 2,
+    "mean": 0.9483304142044062,
+    "sd": 0.8839166639549678,
+    "min": 0.06441375024943834,
+    "max": 1.832247078159374,
+    "maxAbs": 1.832247078159374
+  },
+  "clickErrAfter": {
+    "n": 16,
+    "mean": 1.0366198858340947,
+    "sd": 0.642362543245656,
+    "min": 0.007678864762662367,
+    "max": 2.337358794327277,
+    "maxAbs": 2.337358794327277
+  },
+  "jumpMs": {
+    "n": 12,
+    "mean": 0.09740021727711536,
+    "sd": 1.159785022410745,
+    "min": -1.3586114555182573,
+    "max": 2.0484647918055994,
+    "maxAbs": 2.0484647918055994
+  },
+  "positionFromSchedule": [
+    {
+      "output": 0,
+      "input": 0,
+      "semitones": 0
+    },
+    {
+      "output": 1,
+      "input": 1.08,
+      "semitones": 1.3323757486649273
+    },
+    {
+      "output": 1.5013333333333334,
+      "input": 1.6214400000000002,
+      "semitones": 0
+    },
+    {
+      "output": 2,
+      "input": 2.16,
+      "semitones": 1.3323757486649273
+    }
+  ],
+  "pass": false,
+  "_elapsedSec": 0.484,
+  "_chrome": "Chrome/158.0.8127.107"
+}

@@ -1,0 +1,74 @@
+{
+  "configure": null,
+  "1つだけ予約（+0.2秒に1.05倍）": {
+    "returnedSegments": [
+      {
+        "output": 0,
+        "input": 0,
+        "rate": 1
+      },
+      {
+        "output": 3.2,
+        "input": 3.2,
+        "rate": 1.05
+      }
+    ],
+    "clicksVsIntended": [
+      {
+        "intendedOutputSec": 2.8139895833333335,
+        "errMs": 1.8543315204478859
+      },
+      {
+        "intendedOutputSec": 3.2787996031746034,
+        "errMs": 2.1442223185804323
+      },
+      {
+        "intendedOutputSec": 3.725228174603175,
+        "errMs": 1.3110410541388167
+      },
+      {
+        "intendedOutputSec": 4.171656746031745,
+        "errMs": 0.451700653925703
+      }
+    ]
+  },
+  "2つ予約（+0.2秒に1.05倍、+0.4秒に0.95倍）": {
+    "returnedSegments": [
+      {
+        "output": 0,
+        "input": 0,
+        "rate": 1
+      },
+      {
+        "output": 3.2,
+        "input": 3.2,
+        "rate": 1.05
+      },
+      {
+        "output": 3.4,
+        "input": 3.41,
+        "rate": 0.95
+      }
+    ],
+    "clicksVsIntended": [
+      {
+        "intendedOutputSec": 2.8139895833333335,
+        "errMs": 1.8543315204478859
+      },
+      {
+        "intendedOutputSec": 3.2787996031746034,
+        "errMs": 5.556710281712488
+      },
+      {
+        "intendedOutputSec": 3.7594627192982455,
+        "errMs": 1.5762048230044456
+      },
+      {
+        "intendedOutputSec": 4.252883771929824,
+        "errMs": 1.7547302208076871
+      }
+    ]
+  },
+  "_elapsedSec": 0.524,
+  "_chrome": "Chrome/158.0.8127.107"
+}

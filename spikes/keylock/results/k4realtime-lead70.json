@@ -1,0 +1,45 @@
+{
+  "configure": null,
+  "leadSec": 0.07,
+  "trials": 30,
+  "detected": 30,
+  "fromCallMs": {
+    "n": 30,
+    "mean": 73.96809660203795,
+    "sd": 8.293429700514167,
+    "min": 58.99176268219364,
+    "max": 87.57699472603431,
+    "maxAbs": 87.57699472603431
+  },
+  "fromAppliedMs": {
+    "n": 30,
+    "mean": 3.968096602037689,
+    "sd": 8.293429700514178,
+    "min": -11.008237317806646,
+    "max": 17.576994726034023,
+    "maxAbs": 17.576994726034023
+  },
+  "callToAppliedMs": {
+    "n": 30,
+    "mean": 70.00000000000021,
+    "sd": 1.2024768125971934e-13,
+    "min": 69.99999999999984,
+    "max": 70.00000000000028,
+    "maxAbs": 70.00000000000028
+  },
+  "contextLatency": {
+    "baseLatency": 0.010020833333333333,
+    "outputLatency": 0.032
+  },
+  "playbackStats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 26.0708,
+    "averageLatency": 0.0351,
+    "minimumLatency": 0,
+    "maximumLatency": 0.040100000000000004
+  },
+  "note": "fromCallMs は main スレッドで読んだ ctx.currentTime から、録音上で周波数が切り替わった時刻まで。スピーカーまでの遅延（baseLatency+outputLatency）は含まない",
+  "_elapsedSec": 26.731,
+  "_chrome": "Chrome/158.0.8127.107"
+}

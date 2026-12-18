@@ -1,0 +1,92 @@
+{
+  "configure": {
+    "blockMs": 0,
+    "preset": "cheaper"
+  },
+  "latencySec": 0.14,
+  "cases": [
+    {
+      "rate": 1.08,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.00149999999996,
+      "cents": 0.005901924197761502,
+      "pass": true
+    },
+    {
+      "rate": 1.08,
+      "keylock": false,
+      "target": 475.20000000000005,
+      "measuredHz": 477.19599999999997,
+      "cents": 7.2565366111170135,
+      "pass": false
+    },
+    {
+      "rate": 0.92,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.0000000000001,
+      "cents": 3.8441118045779003e-13,
+      "pass": true
+    },
+    {
+      "rate": 0.92,
+      "keylock": false,
+      "target": 404.8,
+      "measuredHz": 403.9500000000001,
+      "cents": -3.639071365778149,
+      "pass": true
+    },
+    {
+      "rate": 1.16,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.0000000000001,
+      "cents": 3.8441118045779003e-13,
+      "pass": true
+    },
+    {
+      "rate": 1.16,
+      "keylock": false,
+      "target": 510.4,
+      "measuredHz": 512.0200000000001,
+      "cents": 5.486202356241282,
+      "pass": false
+    },
+    {
+      "rate": 0.84,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.0000000000001,
+      "cents": 3.8441118045779003e-13,
+      "pass": true
+    },
+    {
+      "rate": 0.84,
+      "keylock": false,
+      "target": 369.59999999999997,
+      "measuredHz": 371.3444999999999,
+      "cents": 8.15214467251932,
+      "pass": false
+    },
+    {
+      "rate": 1,
+      "keylock": true,
+      "target": 440,
+      "measuredHz": 440.0000000000001,
+      "cents": 3.8441118045779003e-13,
+      "pass": true
+    },
+    {
+      "rate": 1,
+      "keylock": false,
+      "target": 440,
+      "measuredHz": 440.0000000000001,
+      "cents": 3.8441118045779003e-13,
+      "pass": true
+    }
+  ],
+  "window": "出力の1.0〜3.0秒（2秒、ハン窓、DTFTのピーク探索 0.0005Hz刻み）",
+  "_elapsedSec": 2.239,
+  "_chrome": "Chrome/158.0.8127.107"
+}

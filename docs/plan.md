@@ -140,8 +140,22 @@ export interface DebugApi {
   ready: Promise<void>; state(): AppState; loadUrl(d: DeckId, url: string): Promise<void>;
   outputNow(): Sec; offsetMs(): Ms | null; offsetHistory(): { beat: number; ms: Ms }[];
   positions(): Record<DeckId, Sec | null>;
+  play(d: DeckId, fromSec?: Sec, at?: Sec): Promise<void>; // E-0 の要望で追加。at は outputNow() の時間軸
+  pause(d: DeckId): Promise<void>;
+  setRate(d: DeckId, rate: number): Promise<void>;
 }
 ```
+
+### 1.3 実装中に決めたこと（2026年12月18日、コードレビューを受けて）
+
+- 小節の番号の内部の基準は「1小節目の1拍目を含む小節が 0、それより前は負」。画面に出すときだけ +1。`BarStat.bar` もこれにそろえる。
+- 曲の読み込みは解析を待たずに返し、解析は Promise で後から状態に入れる（解析中も再生できる）。DeckState の status に `analyzing` は使わない。
+- 読み込みの前に、入れ替える側のデッキの `unload()` を await する（`docs/specs/memory.md`）。
+- 解析 Worker に送る拍は `Grid.beats`（8分の一覧を間引いた後）と `Grid.downbeatIndex`。波形の帯にも同じ配列を渡す。
+- CUE はタグの Cue 1 の時刻（0未満は0）。Cue 1 がなければ `beats[downbeatIndex]`。
+- 8分の一覧の判定の許容は 0.1%（`docs/spikes/beatgrid.md` 6章のとおり）。
+- ずれ判定の「合っている」の閾値は ±25ms（`docs/specs/drift.md`）。
+- I-1 の完了報告では、E2E が「0 skipped」で通ったことを示す。
 
 公開関数（F0 で形だけ置き、中身は `throw new Error('todo')`）：
 

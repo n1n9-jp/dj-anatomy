@@ -42,3 +42,18 @@
 .hint-dot { color: var(--ink-soft); font-size: 10px; }
 .hint-text { overflow: hidden; text-overflow: ellipsis; }
 [data-region="hint"].is-warn .hint-dot, [data-region="hint"].is-warn .hint-text { color: var(--error); }
+
+/* ---- 自動合わせ（設計書 3.7）---- */
+.app-right { display: flex; align-items: center; }
+
+/* 入った瞬間の、小節線を結ぶ線（寄りの全体に重ねる）。x は transform で動かす */
+.sync-link { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 0; pointer-events: none; }
+.sync-link[hidden] { display: none; }
+.sync-link-line {
+  position: absolute; top: 0; bottom: 0; left: -1.5px; width: 3px;
+  background: repeating-linear-gradient(to bottom, var(--ink) 0 6px, transparent 6px 9px);
+}
+.sync-link-label {
+  position: absolute; left: 6px; transform: translateY(-100%); padding: 1px 8px; border: 1.5px solid var(--ink); border-radius: 10px;
+  font: 600 12px var(--font-mono); white-space: nowrap; background: var(--paper); color: var(--ink);
+}

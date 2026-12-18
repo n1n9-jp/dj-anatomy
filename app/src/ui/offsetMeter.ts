@@ -5,7 +5,7 @@
 //  - store には触らない。props を受けて描くだけ。DOM を作るのは mountOffsetMeter の中だけで、
 //    ms→x の換算・文言・状態の判定は DOM なしの純関数（単体テストの対象）。
 //  - 入力の ms は offsetMs() が ±½拍に畳んだ値を前提にする。範囲外が来たら畳まず、線の端に留める（clamp）。
-//  - 色だけに頼らない：A は丸●、B はひし形◆、「A」「B」の文字、SYNC は枠つきの文字の印。
+//  - 色だけに頼らない：A は丸●、B はひし形◆、「A」「B」の文字、自動合わせ（設計書 3.3 の SYNC。3.7 で「自動」と呼ぶ）は枠つきの文字の印。
 //  - 設計書 3.3 のねらい：点が一方向へ流れる＝テンポが違う（ピッチで直す）／止まって外れている＝拍の頭がずれている（ナッジで直す）。
 //    直近8拍の B を古いほど薄く残し、一方向に並べば「流れ」、同じ場所に重なれば「止まっている」と見える。
 import type { Ms } from '../types';
@@ -28,7 +28,7 @@ export interface OffsetMeterProps {
   beatMs: Ms | null;
   /** 直近の B の点（古い→新しいの順。多ければ末尾の8つを使う）。`offsetHistory()` の形 */
   history: readonly OffsetHistoryPoint[];
-  /** SYNC がオンか。オンでも表示は消さず「SYNC」の印を付ける（設計書 3.3） */
+  /** 自動合わせ（設計書 3.3 の SYNC）が効いているか。効いていても表示は消さず「自動」の印を付ける（設計書 3.7） */
   sync: boolean;
   /** offsetMs が null のとき、その理由。省略すると「ずれを表示できません」と出す */
   noneReason?: OffsetNoneReason;
@@ -264,11 +264,11 @@ export function mountOffsetMeter(el: HTMLElement, callbacks: OffsetMeterCallback
   // 上の段：数値（等幅）、凡例の代わりは A／B の文字と形
   const readout = svgEl('text', { 'data-part': 'readout', x: x0, y: 20, style: `${mono};font-size:17px;font-weight:600;white-space:pre` }, svg);
 
-  // SYNC の印：右上。枠つきの文字（色に頼らない）
+  // 自動の印（3.3 の SYNC）：右上。枠つきの文字（色に頼らない）
   const syncG = svgEl('g', { 'data-part': 'sync', visibility: 'hidden' }, svg);
   svgEl('rect', { x: x1 - 52, y: 4, width: 52, height: 22, rx: 3, style: 'fill:none;stroke:var(--ink);stroke-width:1.5' }, syncG);
-  const syncT = svgEl('text', { x: x1 - 26, y: 20, 'text-anchor': 'middle', style: `${mono};font-size:13px;font-weight:700;letter-spacing:0.08em` }, syncG);
-  syncT.textContent = 'SYNC';
+  const syncT = svgEl('text', { x: x1 - 26, y: 20, 'text-anchor': 'middle', style: `${mono};font-size:13px;font-weight:700;letter-spacing:0.08em;font-family:var(--font-sans)` }, syncG);
+  syncT.textContent = '自動';
 
   // 下の段：状態の一言
   const caption = svgEl('text', { 'data-part': 'caption', x: xc, y: VB_H - 6, 'text-anchor': 'middle', style: `${soft};font-size:13px` }, svg);
@@ -286,7 +286,7 @@ export function mountOffsetMeter(el: HTMLElement, callbacks: OffsetMeterCallback
     setAttr(svg, 'data-sync', p.sync ? 'on' : 'off');
     setText(readout, text);
     setText(caption, cap);
-    const label = [hasValue ? formatOffset(p.offsetMs) : none, p.sync ? 'SYNC オン' : '', cap].filter(Boolean).join('。');
+    const label = [hasValue ? formatOffset(p.offsetMs) : none, p.sync ? '自動で合わせています' : '', cap].filter(Boolean).join('。');
     setAttr(svg, 'aria-label', `ずれ表示（Aに対するB）：${label}`);
     setText(title, `ずれ表示（Aに対するB）：${label}`);
     setAttr(syncG, 'visibility', p.sync ? 'visible' : 'hidden');

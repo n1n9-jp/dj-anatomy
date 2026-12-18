@@ -6,14 +6,16 @@
 //  - 小節の線は viewBarLines、番号は barLabel（waveformView の中で +1）。拍は常に Grid.beats（間引いた後）。
 //  - ピッチは％表示、内部は rate。beatMs は実時間の1拍＝beatLengthAt(g, pos) / rate。
 //  - ずれが出せないときは noneReason。rAF ごとに endIfFinished。ユーザー操作の中で clock.resume() を await してから音を出す。
-//  - 再生中のデッキには読み込ませない。一時停止からの再開は heldPositionAt の位置から。
+//  - 再生中のデッキには読み込ませない。一時停止からの再開は heldPositionAt の位置から（actions が止める時刻の位置を待機位置にする）。
+//  - 自動合わせ（設計書 3.7、SY-1）は state/autoSync.ts。再生・ピッチ・ナッジの依頼はそこを通す。
 import './app.css';
 import { createClock } from './audio/clock';
-import { createDeck, type Deck } from './audio/deck';
+import { createDeck, LEAD_CHANGE, LEAD_START, type Deck } from './audio/deck';
 import { createMixer } from './audio/mixer';
 import { offsetMs as computeOffsetMs, type OffsetSource } from './audio/offset';
 import { installDebug, installPerf, isTestMode, type FramePerf } from './debug';
 import { createActions, createInitialState, type LoadResult } from './state/actions';
+import { createAutoSync, type Follow, type SyncView } from './state/autoSync';
 import { createSetLog } from './state/setlog';
 import { createStore } from './state/store';
 import { beatLengthAt, beatPhase, viewBarLines } from './track/grid';
@@ -24,10 +26,24 @@ import type { UiHandle } from './ui/handle';
 import { mountMixerPanel, type MixerPanelProps } from './ui/mixerPanel';
 import { mountOffsetMeter, type OffsetHistoryPoint, type OffsetMeterProps, type OffsetNoneReason } from './ui/offsetMeter';
 import { mountOverview, type OverviewPlay, type OverviewProps } from './ui/overview';
-import { mountWaveformView, type WaveformViewProps } from './ui/waveformView';
+import { mountSyncLink } from './ui/syncLink';
+import { mountSyncSwitch } from './ui/syncSwitch';
+import { mountWaveformView, secToX, type WaveformViewProps } from './ui/waveformView';
 
 /** ?test のときだけ window.__djPlays に置く、引きの区間の覗き窓（E2E 用。DebugApi には入れない） */
-declare global { interface Window { __djPlays?: () => OverviewPlayRec[] } }
+declare global { interface Window { __djPlays?: () => OverviewPlayRec[]; __djSync?: DjSyncPeek } }
+/** ?test のときだけ window.__djSync に置く、自動合わせの覗き窓（E2E 用。DebugApi には入れない） */
+interface DjSyncPeek {
+  mode(): 'auto' | 'manual';
+  setMode(m: 'auto' | 'manual'): void;
+  follow(d: DeckId): Follow | null;
+  /** 最後に予約した入り（取り消しても残る）と、そのときの基準の表の位置（入る時刻の位置＝小節の頭のはず） */
+  lastEntry(): (Follow & { masterPosAtEntry: Sec | null }) | null;
+  hint(): string;
+  /** エンジンの表から、止まっていても位置（一時停止の待機位置の確かめ） */
+  held(d: DeckId): Sec | null;
+  audioNow(): Sec;
+}
 interface OverviewPlayRec { deck: DeckId; trackId: string; setStartSec: Sec; setEndSec: Sec | null; trackStartSec: Sec; rate: number }
 
 const DECKS: readonly DeckId[] = ['A', 'B'];
@@ -109,17 +125,17 @@ async function boot(): Promise<DebugApi> {
   }
 
   // ---- 一時停止と再開 ----
-  /** 利用者が一時停止したデッキ。再開はエンジンの表の「止まった位置」から（CUE・読み込み・曲の終わりで解除） */
+  /** 利用者が一時停止したデッキ（再開の前に、止める予約が表に入るのを待つ。CUE・読み込み・曲の終わりで解除） */
   const resumeHeld: Record<DeckId, boolean> = { A: false, B: false };
 
-  /** 止まっているデッキの位置（次の再生の開始位置）。曲がなければ null */
+  /**
+   * 止まっているデッキの位置（次の再生の開始位置）。曲がなければ null。
+   * FIX-A から actions.stopDeck が「エンジンが止まる時刻 T の位置（heldPositionAt(T)）」を待機位置にし、stop が終わったら
+   * 表で確かめ直すので、待機位置がそのまま本当の止まった位置。以前ここで表を聞き直していた分（旧エンジンの止める予約 now+70ms
+   * を前提にした「1秒後の位置」）は要らなくなった。
+   */
   function stoppedPosition(d: DeckId): Sec | null {
-    const parked = actions.parkedPosition(d);
-    if (parked === null || !resumeHeld[d]) return parked;
-    const e = engines[d];
-    const later = clock.ctx.currentTime + 1;        // 表の軸（currentTime）。止める予約（now+70ms）より後
-    if (e.positionAt(later) !== null) return parked;  // 止める予約がまだ表に入っていない
-    return e.heldPositionAt(later) ?? parked;
+    return actions.parkedPosition(d);
   }
 
   /**
@@ -142,6 +158,11 @@ async function boot(): Promise<DebugApi> {
         from = stoppedPosition(d) ?? undefined;
       }
       resumeHeld[d] = false;
+      // 自動：ほかのデッキが鳴っていれば、その次の小節の頭に予約する（at を指定した再生は E2E の手での合わせなので、自動を通さない）
+      if (at === undefined && !store.get().decks[d].playing) {
+        const startPos = from ?? actions.parkedPosition(d);
+        if (startPos !== null && sync.requestPlay(d, startPos) === 'scheduled') return;
+      }
       actions.play(d, from, at);
     } finally {
       if (pendingPlay[d] === token) pendingPlay[d] = null;
@@ -149,6 +170,7 @@ async function boot(): Promise<DebugApi> {
   }
   function pause(d: DeckId): void {
     pendingPlay[d] = null;                           // 待っている再生があれば取り消す
+    if (sync.cancelWaiting(d)) return;               // 自動で小節の頭を待っている：予約を取り消す（押す前の位置に戻す）
     if (!store.get().decks[d].playing) return;
     actions.setPlaying(d, false);
     resumeHeld[d] = true;
@@ -200,7 +222,10 @@ async function boot(): Promise<DebugApi> {
   const bpmWrap = h('span', 'app-bpm');
   bpmWrap.append(h('span', 'deck-a-text', '● A '), hBpm.A, h('span', 'sep', ' / '), h('span', 'deck-b-text', '◆ B '), hBpm.B);
   hRight.append(setLabel, hClock, bpmWrap);
-  header.append(hTitle, hRight);
+  const syncHost = h('div', 'sync-host');
+  const hRightWrap = h('div', 'app-right');
+  hRightWrap.append(syncHost, hRight);
+  header.append(hTitle, hRightWrap);
 
   // 寄り：A の波形、ずれ表示、B の波形（A が上、B が下。設計書 3.1）
   zoom.classList.add('zoom');
@@ -215,6 +240,10 @@ async function boot(): Promise<DebugApi> {
   const meterHost = h('div', 'meter-host');
   meterRow.append(meterHost);
   zoom.append(waveHost.A, meterRow, waveHost.B);
+  const link = mountSyncLink(zoom);
+  /** 寄りの大きさ（線の x と文の y に使う。毎フレーム読まない） */
+  const zoomBox = { w: 0, aH: 0 };
+  new ResizeObserver(() => { zoomBox.w = waveHost.A.clientWidth; zoomBox.aH = waveHost.A.offsetHeight; }).observe(zoom);
 
   const waves: Record<DeckId, UiHandle<WaveformViewProps>> = {
     A: mountWaveformView(waveHost.A, {}),
@@ -233,9 +262,9 @@ async function boot(): Promise<DebugApi> {
       onFile: (f) => loadFromUi(d, f),
       onPlayPause: () => { void togglePlay(d); },
       onCue: () => { void cue(d); },
-      onNudge: (dir, down) => { if (down) actions.nudgeStart(d, dir); else actions.nudgeEnd(d); },
-      onPitch: (pct) => actions.setPitch(d, 1 + pct / 100),
-      onPitchRange: (r) => actions.setPitchRange(d, r),
+      onNudge: (dir, down) => { if (!down) actions.nudgeEnd(d); else if (sync.allowNudge(d)) actions.nudgeStart(d, dir); },
+      onPitch: (pct) => sync.changePitch(d, 1 + pct / 100),
+      onPitchRange: (r) => sync.changePitchRange(d, r),
       onKeylock: (on) => actions.setKeylock(d, on),
     });
   }
@@ -260,6 +289,28 @@ async function boot(): Promise<DebugApi> {
   }
   say(defaultHint);
 
+  // ---- 自動合わせ（設計書 3.7）----
+  const sync = createAutoSync({
+    store, actions,
+    positionAt: (d, t) => engines[d].positionAt(t),
+    audioNow: () => clock.ctx.currentTime,
+    gridOf: (s, d) => usableGrid(trackOf(s, d)),
+    durationOf: (s, d) => trackOf(s, d)?.meta.durationSec ?? 0,
+    say,
+    onEntryScheduled: (d, delay) => { entryDelay[d] = delay; },
+    entryLead: LEAD_START + 0.1,                     // 頭出しの先読み 0.15 秒＋エンジンの順番待ちの余裕
+    followLead: LEAD_CHANGE + 0.03,
+  });
+  /** 自動で予約した再生の、押してから鳴るまでの秒（引きの区間を入る時刻から始める。play イベントを読んだら消す） */
+  const entryDelay: Record<DeckId, number | null> = { A: null, B: null };
+  let lastEntry: Follow | null = null;
+  const syncSwitch = mountSyncSwitch(syncHost, {
+    onMode: (m) => { sync.setMode(m); renderSwitch(); panelsDirty = true; },
+    onShowAnswer: (on) => { sync.setShowAnswer(on); renderSwitch(); panelsDirty = true; },
+  });
+  function renderSwitch(): void { syncSwitch.update({ mode: sync.mode(), showAnswer: sync.showAnswer() }); }
+  renderSwitch();
+
   // ページへの落としもの：曲名の欄以外に落としてもブラウザがファイルを開かないように
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => e.preventDefault());
@@ -279,7 +330,7 @@ async function boot(): Promise<DebugApi> {
   const lastPanelKey: Record<DeckId, string> = { A: '', B: '' };
   let lastMixerKey = '';
 
-  function deckProps(s: AppState, d: DeckId, posSec: Sec | null): DeckPanelProps {
+  function deckProps(s: AppState, d: DeckId, posSec: Sec | null, view: SyncView | null): DeckPanelProps {
     const st = s.decks[d];
     const t = trackOf(s, d);
     const g = usableGrid(t);
@@ -295,12 +346,13 @@ async function boot(): Promise<DebugApi> {
       playing: st.playing,
       pitchPct: Math.round((st.rate - 1) * 1e6) / 1e4,
       pitchRangePct: st.pitchRangePct, keylock: st.keylock,
+      waiting: view?.waiting[d] ?? null, auto: view?.auto[d] ?? null, answer: view?.answer[d] ?? null,
     };
   }
 
-  function renderPanels(s: AppState, pos: Record<DeckId, Sec | null>): void {
+  function renderPanels(s: AppState, pos: Record<DeckId, Sec | null>, view: SyncView | null): void {
     for (const d of DECKS) {
-      const p = deckProps(s, d, pos[d]);
+      const p = deckProps(s, d, pos[d], view);
       const key = JSON.stringify(p);
       if (key !== lastPanelKey[d]) { lastPanelKey[d] = key; panels[d].update(p); }
     }
@@ -310,7 +362,8 @@ async function boot(): Promise<DebugApi> {
     for (const d of DECKS) {
       const t = trackOf(s, d);
       const st = s.decks[d];
-      const bpm = t ? (usableGrid(t)?.bpm ?? t.tags?.tempo ?? null) : null;
+      // パネルと同じく、グリッドがない曲は「—」（タグの tempo だけでは拍の位置が決まらない）
+      const bpm = usableGrid(t)?.bpm ?? null;
       setText(hBpm[d], bpm ? (bpm * st.rate).toFixed(1) : '—');
       // 解析中は analysisPending、終わったのに analysis がなければ失敗（Worker の失敗・中止は null で終わる）
       setText(waveEmpty[d], st.status === 'empty' ? `デッキ ${d}：下の曲名の欄に曲をドロップ`
@@ -356,7 +409,13 @@ async function boot(): Promise<DebugApi> {
         plays.push(rec);
         openPlay[d] = rec;
       };
-      if (e.type === 'play' && typeof e.value === 'number') { close(); start(e.value); }
+      if (e.type === 'play' && typeof e.value === 'number') {
+        close(); start(e.value);
+        // 自動で小節の頭に予約した再生は、押した時刻ではなく入る時刻から（区間の始まりを、鳴りはじめにそろえる）
+        const delay = entryDelay[d];
+        if (delay !== null && openPlay[d]) openPlay[d]!.setStartSec = e.t + delay;
+        entryDelay[d] = null;
+      }
       else if (e.type === 'cue' && typeof e.value === 'number' && openPlay[d]) { close(); start(e.value); }
       else if (e.type === 'stop' || e.type === 'load') close();
       else if (e.type === 'pitch' && typeof e.value === 'number' && openPlay[d]) {
@@ -396,7 +455,9 @@ async function boot(): Promise<DebugApi> {
     return { plays: list, nowSec, view: { fromSec: nowSec - WINDOW_SEC / 2, toSec: nowSec + WINDOW_SEC / 2 }, following: true };
   }
 
-  store.subscribe((s) => {
+  store.subscribe((s, prev) => {
+    sync.onState(s, prev);
+    for (const d of DECKS) { const f = sync.follow(d); if (f) lastEntry = f; }
     syncPlays(s);
     for (const d of DECKS) if (!actions.analysisPending(d)) progress[d] = undefined;
     panelsDirty = true;
@@ -449,6 +510,16 @@ async function boot(): Promise<DebugApi> {
     return stoppedPosition(d);
   }
 
+  /** 入った直後の、A の小節線と B の小節線を結ぶ線（基準側の波形の座標で x を求める。2つの波形は同じ幅・同じ実時間の幅） */
+  function renderLink(view: SyncView, pos: Record<DeckId, Sec | null>, s: AppState): void {
+    const l = view.link;
+    const pm = l ? pos[l.master] : null;
+    if (!l || pm === null || !(zoomBox.w > 0)) { link.update({ x: null, label: '', labelY: 0, opacity: 0 }); return; }
+    const x = secToX(l.masterSec, pm, WINDOW_SEC * s.decks[l.master].rate, zoomBox.w);
+    const visible = x >= -2 && x <= zoomBox.w + 2;
+    link.update({ x: visible ? x : null, label: l.label, labelY: zoomBox.aH - 4, opacity: 1 });
+  }
+
   function frame(now: number): void {
     const frameStart = performance.now();
     if (lastFrameAt) perf.frames.push(now - lastFrameAt);
@@ -487,15 +558,21 @@ async function boot(): Promise<DebugApi> {
     perf.draws.push(performance.now() - t0);
     if (perf.draws.length > 4000) perf.draws.splice(0, 2000);
 
+    // 自動合わせ（待ち → 入った、パネルの文、結ぶ線）
+    const view = sync.frame(t);
+    s = store.get();
+    renderLink(view, pos, s);
+
     // ずれ
     const o = sampleHistory(s, t);
     const mp: OffsetMeterProps = {
-      offsetMs: o.ms, beatMs: o.beatMs, history: o.ms === null ? [] : history, sync: false, noneReason: o.reason,
+      offsetMs: o.ms, beatMs: o.beatMs, history: o.ms === null ? [] : history, sync: view.meterAuto, noneReason: o.reason,
     };
     meter.update(mp);
+    sync.noteHistory(o.ms === null ? [] : history, s.decks.A.playing && s.decks.B.playing);
 
     // パネル・ヘッダ（変わったときだけ DOM に触る）
-    if (panelsDirty || s.decks.A.playing || s.decks.B.playing) { renderPanels(s, pos); panelsDirty = false; }
+    if (panelsDirty || s.decks.A.playing || s.decks.B.playing) { renderPanels(s, pos, view); panelsDirty = false; }
     const setSec = log.elapsed();
     if (Math.floor(setSec) !== lastHeaderSec) { lastHeaderSec = Math.floor(setSec); hClock.textContent = fmtClock(setSec); }
     if (now - lastOverviewAt > 250) { lastOverviewAt = now; overview.update(overviewProps(s, setSec)); }
@@ -526,6 +603,7 @@ async function boot(): Promise<DebugApi> {
     const { d, op } = k;
     if (op === 'nudge-' || op === 'nudge+') {
       if (e.repeat || keyNudge[d]) return;
+      if (!sync.allowNudge(d)) return;
       keyNudge[d] = e.code;
       actions.nudgeStart(d, op === 'nudge-' ? -1 : 1);
       return;
@@ -538,7 +616,7 @@ async function boot(): Promise<DebugApi> {
       if (st.status !== 'ready') return;
       // いまの値から、ちょうど ±0.01%（Shift で ±0.1%）。0.01% の刻みに丸めない（刻みにそろっていない値からの最初の1歩が不ぞろいになる）
       const step = (e.shiftKey ? 10 : 1) * KEY_PITCH_STEP * (op === 'pitch-' ? -1 : 1);
-      actions.setPitch(d, Math.round((st.rate + step / 100) * 1e9) / 1e9);      // 1e-9 に丸めるのは浮動小数の誤差の掃除だけ
+      sync.changePitch(d, Math.round((st.rate + step / 100) * 1e9) / 1e9);      // 1e-9 に丸めるのは浮動小数の誤差の掃除だけ
     }
   });
   const releaseNudge = (d: DeckId) => { if (keyNudge[d]) { keyNudge[d] = null; actions.nudgeEnd(d); } };
@@ -550,6 +628,15 @@ async function boot(): Promise<DebugApi> {
   if (isTestMode()) {
     installPerf(perf);
     window.__djPlays = () => plays.map((p) => ({ ...p }));
+    window.__djSync = {
+      mode: () => sync.mode(),
+      setMode: (m) => { sync.setMode(m); renderSwitch(); panelsDirty = true; },
+      follow: (d) => { const f = sync.follow(d); return f ? { ...f } : null; },
+      lastEntry: () => lastEntry ? { ...lastEntry, masterPosAtEntry: engines[lastEntry.master].positionAt(lastEntry.atCtx) } : null,
+      hint: () => hintText.textContent ?? '',
+      held: (d) => engines[d].heldPositionAt(clock.ctx.currentTime + 5),
+      audioNow: () => clock.ctx.currentTime,
+    };
   }
   return {
     ready: Promise.resolve(),
@@ -571,7 +658,7 @@ async function boot(): Promise<DebugApi> {
     },
     async play(d, fromSec, at) { await play(d, fromSec, at); await actions.idle(); },
     async pause(d) { pause(d); await actions.idle(); },
-    async setRate(d, rate) { actions.setPitch(d, rate); await actions.idle(); },
+    async setRate(d, rate) { sync.changePitch(d, rate); await actions.idle(); },
   };
 }
 

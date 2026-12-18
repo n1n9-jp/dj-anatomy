@@ -23,7 +23,7 @@ const cases: Case[] = [
     props: { offsetMs: 46, beatMs: BEAT_MS, history: hist(steady), sync: false } },
   { id: 'aligned', title: '③ 中央', note: 'Bの◆の中にAの●が見える → 合っている',
     props: { offsetMs: 0, beatMs: BEAT_MS, history: hist(aligned), sync: false } },
-  { id: 'early', title: '先行（SYNC オン）', note: 'SYNC をオンにしても表示は消さず、印を付ける',
+  { id: 'early', title: '先行（自動オン）', note: '自動合わせの間も表示は消さず、「自動」の印を付ける（3.3 の SYNC）',
     props: { offsetMs: -12, beatMs: BEAT_MS, history: hist(early), sync: true } },
   { id: 'none', title: '値がない：どちらかが止まっている', note: 'noneReason: not-both-playing',
     props: { offsetMs: null, beatMs: null, history: [], sync: false, noneReason: 'not-both-playing' } },

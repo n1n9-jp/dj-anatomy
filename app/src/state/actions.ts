@@ -4,7 +4,7 @@
 //
 // SetEvent の type と value（I-1 や O-1・振り返りが読む）:
 //   load        deck, value=trackId
-//   play / stop deck, value=曲内の位置（秒、入力側）
+//   play / stop deck, value=曲内の位置（秒、入力側）。曲の終わりで止まったときの stop は曲の長さ
 //   cue         deck, value=Cue 1 の位置（秒）
 //   nudge       deck, value=-1（遅く）/ 1（速く）/ 0（離した）
 //   pitch       deck, value=rate（1.0=0%）          ［連続：間引き対象］
@@ -14,7 +14,7 @@
 //   eq-kind     value='isolator' | 'eq'
 //   fader       deck, value=0..1                      ［連続］
 //   crossfader  value=0..1（0=A, 1=B）               ［連続］
-import type { AppState, DeckEngine, DeckId, DeckState, EqKind, Mixer, Sec, Track } from '../types';
+import type { AppState, DeckEngine, DeckId, DeckState, EqKind, MikCue, Mixer, Sec, Track, TrackAnalysis } from '../types';
 import type { SetEventInput, SetLog } from './setlog';
 import type { Store } from './store';
 
@@ -27,8 +27,12 @@ export interface ActionDeps {
   log: SetLog;
   engines: Record<DeckId, DeckEngine>;
   mixer: Mixer;
-  /** File → Track と AudioBuffer。I-1 が `(f) => loadTrack(f, clock)` を渡す */
-  loadTrack(file: File): Promise<{ track: Track; buffer: AudioBuffer }>;
+  /**
+   * File → Track と AudioBuffer。I-1 が `(f, o) => loadTrack(f, clock, o)` を渡す（T-3 がこの形で作る）。
+   * 解析（analysis）は待たない：返った時点で音を出せる。解析が終わったら analysis が解決する（失敗・中止は null か reject）。
+   * 世代が古くなったら actions が cancel() を呼んで結果を捨てる。isCurrent() が false になったら途中でやめてよい。
+   */
+  loadTrack(file: File, opts: { isCurrent(): boolean }): Promise<LoadedTrack>;
   /** AudioContext の時刻（ctx.currentTime）。停止位置の問い合わせに使う */
   audioNow(): Sec;
   nudgeAmount?: number;
@@ -36,12 +40,36 @@ export interface ActionDeps {
   onError?(error: unknown, context: string): void;
 }
 
+export interface LoadedTrack {
+  track: Track;
+  buffer: AudioBuffer;
+  analysis: Promise<TrackAnalysis | null>;
+  cancel(): void;
+}
+
 export type LoadResult = 'loaded' | 'stale' | 'error';
 
 export interface Actions {
-  /** 読み込み。同じデッキに次の読み込みが来たら、古い方は 'stale' で終わり何も反映しない。 */
+  /**
+   * 読み込み。順序：loading → そのデッキのエンジン呼び出しの順番待ちで unload → loadTrack → engine.load → ready。
+   * 解析は ready のあとに届き、tracks[trackId].analysis に入る（status は 'analyzing' にしない）。
+   * 同じデッキに次の読み込みが来たら、古い方は 'stale' で終わり何も反映しない（cancel() も呼ぶ）。
+   */
   loadFile(deck: DeckId, file: File): Promise<LoadResult>;
+  /** 解析の結果待ちか（ready のあと analysis が解決するまで true）。変わるときは状態の通知も出る。 */
+  analysisPending(deck: DeckId): boolean;
+  /**
+   * 再生。fromSec 省略＝待機位置から。atCtx 省略＝エンジン任せ（now+0.1 以上）。
+   * 待機位置・playing・play イベントを更新して engine.start(fromSec ?? 待機位置, atCtx)。
+   * すでに再生中なら、fromSec があるときだけ飛んで再生を続ける（なければ何もしない）。
+   */
+  play(deck: DeckId, fromSec?: Sec, atCtx?: Sec): void;
   setPlaying(deck: DeckId, playing: boolean): void;
+  /**
+   * 曲の終わりの検知用（I-1 が rAF から呼ぶ）。再生中で positionSec が曲の長さ以上なら止めて true。
+   * 停止イベントの位置は曲の長さ、待機位置は Cue 1（次の再生が頭から始まる）。
+   */
+  endIfFinished(deck: DeckId, positionSec: Sec): boolean;
   togglePlaying(deck: DeckId): void;
   /** Cue 1 への頭出し。再生中ならそこへ飛んで再生を続け、停止中ならそこに待機する（次の再生がそこから）。 */
   cue(deck: DeckId): void;
@@ -79,12 +107,21 @@ export function createInitialState(opts: { setId?: string; startedAt?: number } 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const EQ_NAMES = ['eq.low', 'eq.mid', 'eq.high'] as const;
 
-/** Cue 1 の位置（デコード後の秒）。グリッドがあれば1小節目の拍、なければタグの Cue 1、どちらもなければ 0。 */
+/** Cue 1：名前が「Cue 1」の（大文字小文字・空白・ゼロ埋めは問わない）キュー。なければ配列の先頭。 */
+function cue1Of(cues: MikCue[]): MikCue | null {
+  return cues.find((c) => /^\s*cue\s*0*1\s*$/i.test(c.name)) ?? cues[0] ?? null;
+}
+
+/**
+ * Cue 1 の位置（デコード後の秒、0 未満は 0）。
+ * タグの Cue 1 の時刻 → なければグリッドの beats[downbeatIndex] → どちらもなければ 0。
+ */
 export function cuePositionOf(track: Track): Sec {
+  const c = cue1Of(track.tags?.cues ?? []);
+  if (c && Number.isFinite(c.timeMs)) return Math.max(0, c.timeMs / 1000);
   const g = track.grid;
-  if (g && g.beats.length > g.downbeatIndex && g.downbeatIndex >= 0) return g.beats[g.downbeatIndex];
-  const c = track.tags?.cues[0];
-  return c ? c.timeMs / 1000 : 0;
+  if (g && g.downbeatIndex >= 0 && g.beats.length > g.downbeatIndex) return Math.max(0, g.beats[g.downbeatIndex]!);
+  return 0;
 }
 
 export function createActions(deps: ActionDeps): Actions {
@@ -100,6 +137,9 @@ export function createActions(deps: ActionDeps): Actions {
   const nudging: Record<DeckId, -1 | 0 | 1> = { A: 0, B: 0 };
   const engineQueue: Record<DeckId, Promise<boolean>> = { A: Promise.resolve(true), B: Promise.resolve(true) };
   const inflight = new Set<Promise<unknown>>();
+  /** ready になった曲の解析の取り消し口。次の読み込みの始めに cancel() する。 */
+  const active: Record<DeckId, { trackId: string; cancel(): void } | null> = { A: null, B: null };
+  const analysisWaiting: Record<DeckId, boolean> = { A: false, B: false };
 
   /** エンジンの非同期呼び出し。待たずに進み、失敗は onError へ。 */
   function fire(context: string, fn: () => Promise<void>): Promise<boolean> {
@@ -146,52 +186,111 @@ export function createActions(deps: ActionDeps): Actions {
     void fire(`setRate ${d}`, () => engines[d].setRate(effectiveRate(d)));
   }
 
+  function play(d: DeckId, fromSec?: Sec, atCtx?: Sec): void {
+    const st = deckOf(d);
+    if (st.status !== 'ready') return;
+    const explicit = fromSec !== undefined && Number.isFinite(fromSec);
+    if (st.playing && !explicit) return;
+    const from = explicit ? Math.max(0, fromSec) : parked[d];
+    const wasPlaying = st.playing;
+    parked[d] = from;
+    commit({ type: 'play', deck: d, value: from }, (s) => patchDeck(s, d, { playing: true }));
+    void fire(`start ${d}`, () => engines[d].start(from, atCtx)).then((ok) => {
+      if (!ok && !wasPlaying && deckOf(d).playing) {      // 開始に失敗したら再生中のままにしない
+        commit(null, (s) => patchDeck(s, d, { playing: false }));
+      }
+    });
+  }
+
+  /** 止める。pos を渡すと、エンジンに聞かずその位置で止めたことにする（曲の終わり用）。 */
+  function stopDeck(d: DeckId, pos?: Sec, parkAt?: Sec): void {
+    endNudge(d);
+    const t = deps.audioNow();
+    const at = pos ?? engines[d].positionAt(t) ?? parked[d];
+    parked[d] = parkAt ?? at;
+    commit({ type: 'stop', deck: d, value: at }, (s) => patchDeck(s, d, { playing: false }));
+    void fire(`stop ${d}`, () => engines[d].stop(t));
+  }
+
   function setPlaying(d: DeckId, playing: boolean): void {
     const st = deckOf(d);
     if (st.status !== 'ready' || st.playing === playing) return;
-    if (playing) {
-      const from = parked[d];
-      commit({ type: 'play', deck: d, value: from }, (s) => patchDeck(s, d, { playing: true }));
-      void fire(`start ${d}`, () => engines[d].start(from)).then((ok) => {
-        if (!ok && deckOf(d).playing) {      // 開始に失敗したら再生中のままにしない
-          commit(null, (s) => patchDeck(s, d, { playing: false }));
-        }
-      });
-    } else {
-      endNudge(d);
-      const t = deps.audioNow();
-      const pos = engines[d].positionAt(t) ?? parked[d];
-      parked[d] = pos;
-      commit({ type: 'stop', deck: d, value: pos }, (s) => patchDeck(s, d, { playing: false }));
-      void fire(`stop ${d}`, () => engines[d].stop(t));
-    }
+    if (playing) play(d);
+    else stopDeck(d);
+  }
+
+  function endIfFinished(d: DeckId, positionSec: Sec): boolean {
+    const st = deckOf(d);
+    const track = st.trackId ? store.get().tracks[st.trackId] : undefined;
+    if (st.status !== 'ready' || !st.playing || !track || !Number.isFinite(positionSec)) return false;
+    const dur = track.meta.durationSec;
+    if (!(dur > 0) || positionSec < dur) return false;
+    stopDeck(d, dur, cuePositionOf(track));
+    return true;
   }
 
   function applyKeylock(d: DeckId, on: boolean): void {
     void fire(`setKeylock ${d}`, () => engines[d].setKeylock(on));
   }
 
+  function safeCancel(cancel: () => void, d: DeckId): void {
+    try { cancel(); } catch (e) { onError(e, `cancel ${d}`); }
+  }
+
+  /** 解析の結果を後から入れる。世代か trackId が古ければ捨てる。終わったら（失敗でも）通知を出す。 */
+  function watchAnalysis(d: DeckId, gen: number, trackId: string, p: Promise<TrackAnalysis | null>): void {
+    const settle = (analysis: TrackAnalysis | null) => {
+      if (generation[d] !== gen || deckOf(d).trackId !== trackId) return;   // 古い結果は捨てる
+      analysisWaiting[d] = false;
+      commit(null, (s) => {
+        const t = s.tracks[trackId];
+        return analysis && t ? { ...s, tracks: { ...s.tracks, [trackId]: { ...t, analysis } } } : { ...s };
+      });
+    };
+    void Promise.resolve(p).then(settle, (e) => {
+      if (generation[d] === gen) onError(e, `analysis ${d}`);
+      settle(null);
+    });
+  }
+
   const actions: Actions = {
     async loadFile(d, file) {
       const gen = ++generation[d];
-      const wasPlaying = deckOf(d).playing;
-      if (wasPlaying) setPlaying(d, false);           // 再生中のデッキに読み込むと、まず止める
+      const isCurrent = () => generation[d] === gen;
+      // 前の曲の解析を止める（結果は actions 側でも世代で捨てる）
+      const prev = active[d];
+      active[d] = null;
+      analysisWaiting[d] = false;
+      if (prev) safeCancel(prev.cancel, d);
+      if (deckOf(d).playing) setPlaying(d, false);    // 再生中のデッキに読み込むと、まず止める
       endNudge(d);
       commit(null, (s) => patchDeck(s, d, { trackId: null, status: 'loading', error: undefined, playing: false }));
-      const isCurrent = () => generation[d] === gen;
+      let loaded: LoadedTrack | null = null;
+      const dropLoaded = () => { if (loaded) { safeCancel(loaded.cancel, d); loaded = null; } };
       try {
-        const { track, buffer } = await deps.loadTrack(file);
-        if (!isCurrent()) return 'stale';                // 古い方は捨てる（buffer は参照を手放すだけ）
-        // エンジンの load を1本ずつ順番に。順番待ちの間に古くなったものは呼ばない
+        // 古い曲を手放してからデコードに入る（メモリのピークを下げる。docs/specs/memory.md）。順番待ちを通す
         let skipped = false;
+        const unloaded = await (engineQueue[d] = engineQueue[d].then(async () => {
+          if (!isCurrent()) { skipped = true; return true; }
+          return fire(`unload ${d}`, () => engines[d].unload());
+        }));
+        if (skipped || !isCurrent()) return 'stale';
+        if (!unloaded) throw new Error('engine.unload failed');
+        loaded = await deps.loadTrack(file, { isCurrent });
+        if (!isCurrent()) { dropLoaded(); return 'stale'; }
+        const { track, buffer } = loaded;
+        // エンジンの load を1本ずつ順番に。順番待ちの間に古くなったものは呼ばない
+        skipped = false;
         const ok = await (engineQueue[d] = engineQueue[d].then(async () => {
           if (!isCurrent()) { skipped = true; return true; }
           return fire(`load ${d}`, () => engines[d].load(buffer));
         }));
-        if (skipped || !isCurrent()) return 'stale';
+        if (skipped || !isCurrent()) { dropLoaded(); return 'stale'; }
         if (!ok) throw new Error('engine.load failed');
         parked[d] = cuePositionOf(track);
         const st = deckOf(d);
+        active[d] = { trackId: track.id, cancel: loaded.cancel };
+        analysisWaiting[d] = true;
         commit({ type: 'load', deck: d, value: track.id }, (s) => ({
           ...patchDeck(s, d, { trackId: track.id, status: 'ready', error: undefined, playing: false }),
           tracks: { ...s.tracks, [track.id]: track },
@@ -199,8 +298,10 @@ export function createActions(deps: ActionDeps): Actions {
         // 新しいバッファに、デッキの今の速度・キーロックを反映
         void fire(`setRate ${d}`, () => engines[d].setRate(st.rate));
         applyKeylock(d, st.keylock);
+        watchAnalysis(d, gen, track.id, loaded.analysis);
         return 'loaded';
       } catch (e) {
+        dropLoaded();
         if (!isCurrent()) return 'stale';
         const message = e instanceof Error ? e.message : String(e);
         commit(null, (s) => patchDeck(s, d, { trackId: null, status: 'error', error: message, playing: false }));
@@ -209,7 +310,11 @@ export function createActions(deps: ActionDeps): Actions {
       }
     },
 
+    analysisPending(d) { return analysisWaiting[d]; },
+
+    play,
     setPlaying,
+    endIfFinished,
     togglePlaying(d) { setPlaying(d, !deckOf(d).playing); },
 
     cue(d) {

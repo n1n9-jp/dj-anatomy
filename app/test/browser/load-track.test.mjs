@@ -149,7 +149,8 @@ export const tests = {
     assert.equal(r.sentDownbeat, s.grid.downbeatIndex);
     // analysis：Worker の結果（drift は W-1 の現状どおり null）
     assert.match(s.analysis.analyzer, /^.+\/\d+$/);
-    assert.equal(s.analysis.drift, null);
+    assert.ok(Array.isArray(s.analysis.drift) && s.analysis.drift.length > 0, 'drift は区間の配列');
+    assert.ok(s.analysis.drift.every((d) => d.status !== 'off'), 'グリッドどおりの曲に off の区間がない');
     assert.equal(s.analysis.pps, 100);
     assert.deepEqual(s.analysis.wfLen, [6000, 6000, 6000]);
     assert.ok(s.analysis.bars >= 30, `bars ${s.analysis.bars}`);
@@ -466,6 +467,9 @@ export const tests = {
     assert.equal(r.d.log.created, 2);
     assert.equal(r.d.log.allTerminated, true);
     assert.equal(r.d.log.decodeMax, 1, '2曲を同時にデコードしない');
-    assert.deepEqual(errors, []);
+    // dev サーバーでは Worker がモジュールを読み込み中に terminate されると、その読み込みが ERR_ABORTED になる。
+    // terminate を確かめるテストなので、Worker のモジュールの中止だけは除く（それ以外の失敗は残す）
+    const abortedWorkerModule = (e) => /^requestfailed: \S+\/(src\/|node_modules\/vite\/)\S*\.(ts|mjs|js)(\?\S*)? net::ERR_ABORTED$/.test(e);
+    assert.deepEqual(errors.filter((e) => !abortedWorkerModule(e)), []);
   },
 };

@@ -28,7 +28,7 @@ export const tests = {
   'gallery.html の節とエラー0': async (ctx) => {
     const { page, errors } = await ctx.open('/gallery.html');
     const found = await page.$$eval('[data-gallery]', (els) => els.map((e) => e.getAttribute('data-gallery')));
-    assert.deepEqual(found, ['panel', 'waveform', 'meter']);
+    assert.deepEqual(found, ['panel', 'waveform', 'meter', 'overview']);
     assert.deepEqual(errors, []);
   },
 };

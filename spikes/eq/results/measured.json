@@ -1,0 +1,2498 @@
+{
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "date": "2026-12-18T12:16:36.402Z",
+  "defaultSampleRate": 44100,
+  "singleStage": [
+    {
+      "type": "lowpass",
+      "label": "Q = −3.0103 (dB指定。線形Q=0.7071)",
+      "qValueSet": -3.01,
+      "gfrAtFcDb": -3.01,
+      "fftAtFcDb": -3.01,
+      "gfrAtHalfFcDb": -0.26,
+      "gfrAtDoubleFcDb": -12.31
+    },
+    {
+      "type": "lowpass",
+      "label": "Q = 0.7071 をそのまま指定（dB解釈で線形Q≈1.085）",
+      "qValueSet": 0.71,
+      "gfrAtFcDb": 0.71,
+      "fftAtFcDb": 0.71,
+      "gfrAtHalfFcDb": 1.11,
+      "gfrAtDoubleFcDb": -10.94
+    },
+    {
+      "type": "lowpass",
+      "label": "Q = 0（既定値。線形Q=1）",
+      "qValueSet": 0,
+      "gfrAtFcDb": 0,
+      "fftAtFcDb": 0,
+      "gfrAtHalfFcDb": 0.9,
+      "gfrAtDoubleFcDb": -11.14
+    },
+    {
+      "type": "highpass",
+      "label": "Q = −3.0103 (dB指定。線形Q=0.7071)",
+      "qValueSet": -3.01,
+      "gfrAtFcDb": -3.01,
+      "fftAtFcDb": -3.01,
+      "gfrAtHalfFcDb": -12.31,
+      "gfrAtDoubleFcDb": -0.26
+    },
+    {
+      "type": "highpass",
+      "label": "Q = 0.7071 をそのまま指定（dB解釈で線形Q≈1.085）",
+      "qValueSet": 0.71,
+      "gfrAtFcDb": 0.71,
+      "fftAtFcDb": 0.71,
+      "gfrAtHalfFcDb": -10.94,
+      "gfrAtDoubleFcDb": 1.11
+    },
+    {
+      "type": "highpass",
+      "label": "Q = 0（既定値。線形Q=1）",
+      "qValueSet": 0,
+      "gfrAtFcDb": 0,
+      "fftAtFcDb": 0,
+      "gfrAtHalfFcDb": -11.14,
+      "gfrAtDoubleFcDb": 0.9
+    }
+  ],
+  "isolator": {
+    "lr4_48k": {
+      "cfg": {
+        "sr": 48000,
+        "order": 4,
+        "compensate": true,
+        "naiveQ": false,
+        "f1": 250,
+        "f2": 2500
+      },
+      "flat": {
+        "maxDb": 0,
+        "maxAt": 20.1,
+        "minDb": 0,
+        "minAt": 265.1,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": 0,
+          "f1": 0,
+          "f2": 0,
+          "20kHz": 0,
+          "centerLow": 0,
+          "centerMid": 0,
+          "centerHigh": 0
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        },
+        "maxAbsDevDb": 0.0001,
+        "biquadCount": 9
+      },
+      "kill": [
+        {
+          "band": "low",
+          "centerHz": 70.7,
+          "centerDb": -43.93,
+          "centerWindowMaxDb": -36.03,
+          "bandMinDb": -87.12,
+          "bandMinAt": 20.1,
+          "reach60Up": 44.3,
+          "widest60InBand": {
+            "from": 20.1,
+            "to": 44.3,
+            "octaves": 1.14
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0.16
+        },
+        {
+          "band": "mid",
+          "centerHz": 790.6,
+          "centerDb": -34.26,
+          "centerWindowMaxDb": -30.98,
+          "bandMinDb": -34.26,
+          "bandMinAt": 793.6,
+          "widest60InBand": null,
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        },
+        {
+          "band": "high",
+          "centerHz": 7071.1,
+          "centerDb": -38.53,
+          "centerWindowMaxDb": -29.69,
+          "bandMinDb": -108.35,
+          "bandMinAt": 19999.9,
+          "reach60Down": 11431.6,
+          "widest60InBand": {
+            "from": 11431.6,
+            "to": 19999.9,
+            "octaves": 0.81
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        }
+      ]
+    },
+    "lr4_44k": {
+      "cfg": {
+        "sr": 44100,
+        "order": 4,
+        "compensate": true,
+        "naiveQ": false,
+        "f1": 250,
+        "f2": 2500
+      },
+      "flat": {
+        "maxDb": 0,
+        "maxAt": 265.5,
+        "minDb": 0,
+        "minAt": 20.2,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": 0,
+          "f1": 0,
+          "f2": 0,
+          "20kHz": 0,
+          "centerLow": 0,
+          "centerMid": 0,
+          "centerHigh": 0
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        },
+        "maxAbsDevDb": 0.0001,
+        "biquadCount": 9
+      },
+      "kill": [
+        {
+          "band": "low",
+          "centerHz": 70.7,
+          "centerDb": -43.93,
+          "centerWindowMaxDb": -36.09,
+          "bandMinDb": -86.63,
+          "bandMinAt": 20.2,
+          "reach60Up": 44.4,
+          "widest60InBand": {
+            "from": 20.2,
+            "to": 44.4,
+            "octaves": 1.14
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0.35
+        },
+        {
+          "band": "mid",
+          "centerHz": 790.6,
+          "centerDb": -34.29,
+          "centerWindowMaxDb": -30.99,
+          "bandMinDb": -34.29,
+          "bandMinAt": 794,
+          "widest60InBand": null,
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        },
+        {
+          "band": "high",
+          "centerHz": 7071.1,
+          "centerDb": -38.98,
+          "centerWindowMaxDb": -29.93,
+          "bandMinDb": -126.21,
+          "bandMinAt": 20000,
+          "reach60Down": 11108.8,
+          "widest60InBand": {
+            "from": 11108.8,
+            "to": 20000,
+            "octaves": 0.85
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        }
+      ]
+    },
+    "lr8_48k": {
+      "cfg": {
+        "sr": 48000,
+        "order": 8,
+        "compensate": true,
+        "naiveQ": false,
+        "f1": 250,
+        "f2": 2500
+      },
+      "flat": {
+        "maxDb": 0,
+        "maxAt": 409.4,
+        "minDb": 0,
+        "minAt": 174.7,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": 0,
+          "f1": 0,
+          "f2": 0,
+          "20kHz": 0,
+          "centerLow": 0,
+          "centerMid": 0,
+          "centerHigh": 0
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        },
+        "maxAbsDevDb": 0.0001,
+        "biquadCount": 18
+      },
+      "kill": [
+        {
+          "band": "low",
+          "centerHz": 70.7,
+          "centerDb": -88.69,
+          "centerWindowMaxDb": -71.94,
+          "bandMinDb": -134.64,
+          "bandMinAt": 52.7,
+          "reach60Up": 105.5,
+          "widest60InBand": {
+            "from": 20.1,
+            "to": 105.5,
+            "octaves": 2.39
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0.35
+        },
+        {
+          "band": "mid",
+          "centerHz": 790.6,
+          "centerDb": -74.29,
+          "centerWindowMaxDb": -63.8,
+          "bandMinDb": -74.29,
+          "bandMinAt": 793.6,
+          "widest60InBand": {
+            "from": 593.3,
+            "to": 1060.5,
+            "octaves": 0.84
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0.01
+        },
+        {
+          "band": "high",
+          "centerHz": 7071.1,
+          "centerDb": -76.85,
+          "centerWindowMaxDb": -58.81,
+          "bandMinDb": -187.89,
+          "bandMinAt": 16089.8,
+          "reach60Down": 5701.2,
+          "widest60InBand": {
+            "from": 5701.2,
+            "to": 19999.9,
+            "octaves": 1.81
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        }
+      ]
+    },
+    "lr8_44k": {
+      "cfg": {
+        "sr": 44100,
+        "order": 8,
+        "compensate": true,
+        "naiveQ": false,
+        "f1": 250,
+        "f2": 2500
+      },
+      "flat": {
+        "maxDb": 0,
+        "maxAt": 189.8,
+        "minDb": 0,
+        "minAt": 20.2,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": 0,
+          "f1": 0,
+          "f2": 0,
+          "20kHz": 0,
+          "centerLow": 0,
+          "centerMid": 0,
+          "centerHigh": 0
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        },
+        "maxAbsDevDb": 0.0001,
+        "biquadCount": 18
+      },
+      "kill": [
+        {
+          "band": "low",
+          "centerHz": 70.7,
+          "centerDb": -88.36,
+          "centerWindowMaxDb": -71.95,
+          "bandMinDb": -105.27,
+          "bandMinAt": 53.5,
+          "reach60Up": 105.3,
+          "widest60InBand": {
+            "from": 20.2,
+            "to": 105.3,
+            "octaves": 2.38
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0.17
+        },
+        {
+          "band": "mid",
+          "centerHz": 790.6,
+          "centerDb": -74.33,
+          "centerWindowMaxDb": -63.79,
+          "bandMinDb": -74.34,
+          "bandMinAt": 794,
+          "widest60InBand": {
+            "from": 593.5,
+            "to": 1062.2,
+            "octaves": 0.84
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0.01
+        },
+        {
+          "band": "high",
+          "centerHz": 7071.1,
+          "centerDb": -77.76,
+          "centerWindowMaxDb": -59.31,
+          "bandMinDb": -188.89,
+          "bandMinAt": 17417.3,
+          "reach60Down": 5662.9,
+          "widest60InBand": {
+            "from": 5662.9,
+            "to": 20000,
+            "octaves": 1.82
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        }
+      ]
+    },
+    "lr4_noComp": {
+      "cfg": {
+        "sr": 48000,
+        "order": 4,
+        "compensate": false,
+        "naiveQ": false,
+        "f1": 250,
+        "f2": 2500
+      },
+      "flat": {
+        "maxDb": 0,
+        "maxAt": 20.1,
+        "minDb": -0.11,
+        "minAt": 328.9,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": 0,
+          "f1": -0.09,
+          "f2": 0,
+          "20kHz": 0,
+          "centerLow": 0,
+          "centerMid": -0.03,
+          "centerHigh": 0
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        },
+        "maxAbsDevDb": 0.1123,
+        "biquadCount": 8
+      },
+      "kill": [
+        {
+          "band": "low",
+          "centerHz": 70.7,
+          "centerDb": -43.93,
+          "centerWindowMaxDb": -36.03,
+          "bandMinDb": -87.12,
+          "bandMinAt": 20.1,
+          "reach60Up": 44.3,
+          "widest60InBand": {
+            "from": 20.1,
+            "to": 44.3,
+            "octaves": 1.14
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0.16
+        },
+        {
+          "band": "mid",
+          "centerHz": 790.6,
+          "centerDb": -35.2,
+          "centerWindowMaxDb": -31.24,
+          "bandMinDb": -35.22,
+          "bandMinAt": 803.8,
+          "widest60InBand": null,
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        },
+        {
+          "band": "high",
+          "centerHz": 7071.1,
+          "centerDb": -38.53,
+          "centerWindowMaxDb": -29.69,
+          "bandMinDb": -108.31,
+          "bandMinAt": 19999.9,
+          "reach60Down": 11431.6,
+          "widest60InBand": {
+            "from": 11431.6,
+            "to": 19999.9,
+            "octaves": 0.81
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        }
+      ]
+    },
+    "lr4_naiveQ": {
+      "cfg": {
+        "sr": 48000,
+        "order": 4,
+        "compensate": true,
+        "naiveQ": true,
+        "f1": 250,
+        "f2": 2500
+      },
+      "flat": {
+        "maxDb": 7.53,
+        "maxAt": 2489.5,
+        "minDb": 0.02,
+        "minAt": 19999.9,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": 0.06,
+          "f1": 7.47,
+          "f2": 7.53,
+          "20kHz": 0.02,
+          "centerLow": 0.83,
+          "centerMid": 2.07,
+          "centerHigh": 1.17
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        },
+        "maxAbsDevDb": 7.5334,
+        "biquadCount": 9
+      },
+      "kill": [
+        {
+          "band": "low",
+          "centerHz": 70.7,
+          "centerDb": -43.08,
+          "centerWindowMaxDb": -34.67,
+          "bandMinDb": -86.36,
+          "bandMinAt": 20.1,
+          "reach60Up": 43.9,
+          "widest60InBand": {
+            "from": 20.1,
+            "to": 43.9,
+            "octaves": 1.13
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0.48
+        },
+        {
+          "band": "mid",
+          "centerHz": 790.6,
+          "centerDb": -32.78,
+          "centerWindowMaxDb": -29.11,
+          "bandMinDb": -32.78,
+          "bandMinAt": 788.8,
+          "widest60InBand": null,
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        },
+        {
+          "band": "high",
+          "centerHz": 7071.1,
+          "centerDb": -37.36,
+          "centerWindowMaxDb": -27.68,
+          "bandMinDb": -108.3,
+          "bandMinAt": 19999.9,
+          "reach60Down": 11501.6,
+          "widest60InBand": {
+            "from": 11501.6,
+            "to": 19999.9,
+            "octaves": 0.8
+          },
+          "vsGetFrequencyResponseMaxDiffDb": 0
+        }
+      ]
+    }
+  },
+  "eq": {
+    "f48k": {
+      "cfg": {
+        "sr": 48000,
+        "f1": 250,
+        "f2": 2500
+      },
+      "flat": {
+        "maxDb": 0,
+        "maxAt": 20.1,
+        "minDb": 0,
+        "minAt": 20.1,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": 0,
+          "f1": 0,
+          "f2": 0,
+          "20kHz": 0,
+          "centerLow": 0,
+          "centerMid": 0,
+          "centerHigh": 0
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        },
+        "maxAbsDevDb": 0
+      },
+      "cut": [
+        {
+          "band": "low",
+          "maxDb": 0,
+          "maxAt": 19999.9,
+          "minDb": -26,
+          "minAt": 20.1,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": -26,
+            "f1": -13,
+            "f2": -0.01,
+            "20kHz": 0,
+            "centerLow": -25.48,
+            "centerMid": -0.79,
+            "centerHigh": 0
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          },
+          "killMetrics": {
+            "band": "low",
+            "centerHz": 70.7,
+            "centerDb": -25.48,
+            "centerWindowMaxDb": -24.8,
+            "bandMinDb": -26,
+            "bandMinAt": 20.1,
+            "reach60Up": null,
+            "widest60InBand": null
+          }
+        },
+        {
+          "band": "mid",
+          "maxDb": -0.13,
+          "maxAt": 19999.9,
+          "minDb": -26,
+          "minAt": 790.6,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": -0.43,
+            "f1": -12.99,
+            "f2": -12.92,
+            "20kHz": -0.13,
+            "centerLow": -3.62,
+            "centerMid": -26,
+            "centerHigh": -4.42
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          },
+          "killMetrics": {
+            "band": "mid",
+            "centerHz": 790.6,
+            "centerDb": -26,
+            "centerWindowMaxDb": -24.14,
+            "bandMinDb": -26,
+            "bandMinAt": 790.6,
+            "widest60InBand": null
+          }
+        },
+        {
+          "band": "high",
+          "maxDb": 0,
+          "maxAt": 20.1,
+          "minDb": -26,
+          "minAt": 19999.9,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": 0,
+            "f1": -0.01,
+            "f2": -13,
+            "20kHz": -26,
+            "centerLow": 0,
+            "centerMid": -0.76,
+            "centerHigh": -25.07
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          },
+          "killMetrics": {
+            "band": "high",
+            "centerHz": 7071.1,
+            "centerDb": -25.07,
+            "centerWindowMaxDb": -23.76,
+            "bandMinDb": -26,
+            "bandMinAt": 19999.9,
+            "reach60Down": null,
+            "widest60InBand": null
+          }
+        }
+      ],
+      "cutAll": {
+        "maxDb": -24.03,
+        "maxAt": 1524.9,
+        "minDb": -29.84,
+        "minAt": 105.1,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": -26.42,
+          "f1": -26,
+          "f2": -25.93,
+          "20kHz": -26.13,
+          "centerLow": -29.1,
+          "centerMid": -27.55,
+          "centerHigh": -29.49
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        }
+      },
+      "boost": [
+        {
+          "band": "low",
+          "maxDb": 6,
+          "maxAt": 20.1,
+          "minDb": 0,
+          "minAt": 19451.7,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": 6,
+            "f1": 3,
+            "f2": 0,
+            "20kHz": 0,
+            "centerLow": 5.96,
+            "centerMid": 0.06,
+            "centerHigh": 0
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          }
+        },
+        {
+          "band": "mid",
+          "maxDb": 6,
+          "maxAt": 790.6,
+          "minDb": 0.01,
+          "minAt": 19999.9,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": 0.03,
+            "f1": 3,
+            "f2": 2.97,
+            "20kHz": 0.01,
+            "centerLow": 0.39,
+            "centerMid": 6,
+            "centerHigh": 0.52
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          }
+        },
+        {
+          "band": "high",
+          "maxDb": 6,
+          "maxAt": 19999.9,
+          "minDb": 0,
+          "minAt": 20.1,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": 0,
+            "f1": 0,
+            "f2": 3,
+            "20kHz": 6,
+            "centerLow": 0,
+            "centerMid": 0.06,
+            "centerHigh": 5.92
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          }
+        }
+      ]
+    },
+    "f44k": {
+      "cfg": {
+        "sr": 44100,
+        "f1": 250,
+        "f2": 2500
+      },
+      "flat": {
+        "maxDb": 0,
+        "maxAt": 20.2,
+        "minDb": 0,
+        "minAt": 20.2,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": 0,
+          "f1": 0,
+          "f2": 0,
+          "20kHz": 0,
+          "centerLow": 0,
+          "centerMid": 0,
+          "centerHigh": 0
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        },
+        "maxAbsDevDb": 0
+      },
+      "cut": [
+        {
+          "band": "low",
+          "maxDb": 0,
+          "maxAt": 19888.3,
+          "minDb": -26,
+          "minAt": 20.2,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": -26,
+            "f1": -13,
+            "f2": -0.01,
+            "20kHz": 0,
+            "centerLow": -25.48,
+            "centerMid": -0.79,
+            "centerHigh": 0
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          },
+          "killMetrics": {
+            "band": "low",
+            "centerHz": 70.7,
+            "centerDb": -25.48,
+            "centerWindowMaxDb": -24.8,
+            "bandMinDb": -26,
+            "bandMinAt": 20.2,
+            "reach60Up": null,
+            "widest60InBand": null
+          }
+        },
+        {
+          "band": "mid",
+          "maxDb": -0.05,
+          "maxAt": 20000,
+          "minDb": -26,
+          "minAt": 790.7,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": -0.43,
+            "f1": -12.99,
+            "f2": -12.91,
+            "20kHz": -0.05,
+            "centerLow": -3.62,
+            "centerMid": -26,
+            "centerHigh": -4.34
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          },
+          "killMetrics": {
+            "band": "mid",
+            "centerHz": 790.6,
+            "centerDb": -26,
+            "centerWindowMaxDb": -24.14,
+            "bandMinDb": -26,
+            "bandMinAt": 790.7,
+            "widest60InBand": null
+          }
+        },
+        {
+          "band": "high",
+          "maxDb": 0,
+          "maxAt": 20.2,
+          "minDb": -26,
+          "minAt": 20000,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": 0,
+            "f1": -0.01,
+            "f2": -13,
+            "20kHz": -26,
+            "centerLow": 0,
+            "centerMid": -0.76,
+            "centerHigh": -25.11
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          },
+          "killMetrics": {
+            "band": "high",
+            "centerHz": 7071.1,
+            "centerDb": -25.11,
+            "centerWindowMaxDb": -23.81,
+            "bandMinDb": -26,
+            "bandMinAt": 20000,
+            "reach60Down": null,
+            "widest60InBand": null
+          }
+        }
+      ],
+      "cutAll": {
+        "maxDb": -24.01,
+        "maxAt": 1525.5,
+        "minDb": -29.84,
+        "minAt": 105.3,
+        "vsGetFrequencyResponseMaxDiffDb": 0,
+        "atDb": {
+          "20Hz": -26.42,
+          "f1": -26,
+          "f2": -25.92,
+          "20kHz": -26.05,
+          "centerLow": -29.1,
+          "centerMid": -27.55,
+          "centerHigh": -29.45
+        },
+        "centers": {
+          "low": 70.7,
+          "mid": 790.6,
+          "high": 7071.1
+        }
+      },
+      "boost": [
+        {
+          "band": "low",
+          "maxDb": 6,
+          "maxAt": 20.2,
+          "minDb": 0,
+          "minAt": 18843.6,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": 6,
+            "f1": 3,
+            "f2": 0,
+            "20kHz": 0,
+            "centerLow": 5.96,
+            "centerMid": 0.06,
+            "centerHigh": 0
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          }
+        },
+        {
+          "band": "mid",
+          "maxDb": 6,
+          "maxAt": 790.7,
+          "minDb": 0,
+          "minAt": 20000,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": 0.03,
+            "f1": 3,
+            "f2": 2.97,
+            "20kHz": 0,
+            "centerLow": 0.39,
+            "centerMid": 6,
+            "centerHigh": 0.51
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          }
+        },
+        {
+          "band": "high",
+          "maxDb": 6,
+          "maxAt": 20000,
+          "minDb": 0,
+          "minAt": 20.2,
+          "vsGetFrequencyResponseMaxDiffDb": 0,
+          "atDb": {
+            "20Hz": 0,
+            "f1": 0,
+            "f2": 3,
+            "20kHz": 6,
+            "centerLow": 0,
+            "centerMid": 0.06,
+            "centerHigh": 5.93
+          },
+          "centers": {
+            "low": 70.7,
+            "mid": 790.6,
+            "high": 7071.1
+          }
+        }
+      ]
+    }
+  },
+  "solo": {
+    "lr4": [
+      {
+        "band": "low",
+        "atF1": -6.02,
+        "atF2": -80.31
+      },
+      {
+        "band": "mid",
+        "atF1": -6.02,
+        "atF2": -6.02
+      },
+      {
+        "band": "high",
+        "atF1": -86.32,
+        "atF2": -6.02
+      }
+    ],
+    "lr8": [
+      {
+        "band": "low",
+        "atF1": -6.02,
+        "atF2": -145.49
+      },
+      {
+        "band": "mid",
+        "atF1": -6.02,
+        "atF2": -6.02
+      },
+      {
+        "band": "high",
+        "atF1": -145.36,
+        "atF2": -6.02
+      }
+    ]
+  },
+  "tone": [
+    {
+      "label": "isolator LR4 flat",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 31.5,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 50,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 70.7,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 100,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 160,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 250,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 400,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 790.6,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 1250,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 2500,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 4000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 7071,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 12000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 20000,
+          "tone": 0,
+          "fft": 0
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "isolator LR4 kill low",
+      "maxDiffDb": 0.06,
+      "rows": [
+        {
+          "f": 20,
+          "tone": -87.76,
+          "fft": -87.35
+        },
+        {
+          "f": 31.5,
+          "tone": -71.98,
+          "fft": -71.92
+        },
+        {
+          "f": 50,
+          "tone": -55.93,
+          "fft": -55.93
+        },
+        {
+          "f": 70.7,
+          "tone": -43.94,
+          "fft": -43.94
+        },
+        {
+          "f": 100,
+          "tone": -32.06,
+          "fft": -32.06
+        },
+        {
+          "f": 160,
+          "tone": -16.85,
+          "fft": -16.85
+        },
+        {
+          "f": 250,
+          "tone": -6.02,
+          "fft": -6.02
+        },
+        {
+          "f": 400,
+          "tone": -1.23,
+          "fft": -1.23
+        },
+        {
+          "f": 790.6,
+          "tone": -0.09,
+          "fft": -0.09
+        },
+        {
+          "f": 1250,
+          "tone": -0.01,
+          "fft": -0.01
+        },
+        {
+          "f": 2500,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 4000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 7071,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 12000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 20000,
+          "tone": 0,
+          "fft": 0
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "isolator LR4 kill mid",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 31.5,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 50,
+          "tone": -0.01,
+          "fft": -0.01
+        },
+        {
+          "f": 70.7,
+          "tone": -0.06,
+          "fft": -0.06
+        },
+        {
+          "f": 100,
+          "tone": -0.22,
+          "fft": -0.22
+        },
+        {
+          "f": 160,
+          "tone": -1.35,
+          "fft": -1.35
+        },
+        {
+          "f": 250,
+          "tone": -6.02,
+          "fft": -6.02
+        },
+        {
+          "f": 400,
+          "tone": -17.53,
+          "fft": -17.53
+        },
+        {
+          "f": 790.6,
+          "tone": -34.26,
+          "fft": -34.26
+        },
+        {
+          "f": 1250,
+          "tone": -24.61,
+          "fft": -24.61
+        },
+        {
+          "f": 2500,
+          "tone": -6.02,
+          "fft": -6.02
+        },
+        {
+          "f": 4000,
+          "tone": -1.17,
+          "fft": -1.17
+        },
+        {
+          "f": 7071,
+          "tone": -0.1,
+          "fft": -0.1
+        },
+        {
+          "f": 12000,
+          "tone": -0.01,
+          "fft": -0.01
+        },
+        {
+          "f": 20000,
+          "tone": 0,
+          "fft": 0
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "isolator LR4 kill high",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 31.5,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 50,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 70.7,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 100,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 160,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 250,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 400,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 790.6,
+          "tone": -0.08,
+          "fft": -0.08
+        },
+        {
+          "f": 1250,
+          "tone": -0.51,
+          "fft": -0.51
+        },
+        {
+          "f": 2500,
+          "tone": -6.02,
+          "fft": -6.02
+        },
+        {
+          "f": 4000,
+          "tone": -17.99,
+          "fft": -17.99
+        },
+        {
+          "f": 7071,
+          "tone": -38.53,
+          "fft": -38.53
+        },
+        {
+          "f": 12000,
+          "tone": -62.59,
+          "fft": -62.59
+        },
+        {
+          "f": 20000,
+          "tone": -108.34,
+          "fft": -108.35
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "isolator LR8 flat",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 31.5,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 50,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 70.7,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 100,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 160,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 250,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 400,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 790.6,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 1250,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 2500,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 4000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 7071,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 12000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 20000,
+          "tone": 0,
+          "fft": 0
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "isolator LR8 kill low",
+      "maxDiffDb": 0.06,
+      "rows": [
+        {
+          "f": 20,
+          "tone": -175.57,
+          "fft": -109.32
+        },
+        {
+          "f": 31.5,
+          "tone": -143.95,
+          "fft": -109.18
+        },
+        {
+          "f": 50,
+          "tone": -111.84,
+          "fft": -118.14
+        },
+        {
+          "f": 70.7,
+          "tone": -87.77,
+          "fft": -88.7
+        },
+        {
+          "f": 100,
+          "tone": -63.68,
+          "fft": -63.75
+        },
+        {
+          "f": 160,
+          "tone": -31.26,
+          "fft": -31.26
+        },
+        {
+          "f": 250,
+          "tone": -6.02,
+          "fft": -6.02
+        },
+        {
+          "f": 400,
+          "tone": -0.2,
+          "fft": -0.2
+        },
+        {
+          "f": 790.6,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 1250,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 2500,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 4000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 7071,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 12000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 20000,
+          "tone": 0,
+          "fft": 0
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "isolator LR8 kill mid",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 31.5,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 50,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 70.7,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 100,
+          "tone": -0.01,
+          "fft": -0.01
+        },
+        {
+          "f": 160,
+          "tone": -0.24,
+          "fft": -0.24
+        },
+        {
+          "f": 250,
+          "tone": -6.02,
+          "fft": -6.02
+        },
+        {
+          "f": 400,
+          "tone": -32.87,
+          "fft": -32.87
+        },
+        {
+          "f": 790.6,
+          "tone": -74.29,
+          "fft": -74.29
+        },
+        {
+          "f": 1250,
+          "tone": -48.66,
+          "fft": -48.66
+        },
+        {
+          "f": 2500,
+          "tone": -6.02,
+          "fft": -6.02
+        },
+        {
+          "f": 4000,
+          "tone": -0.18,
+          "fft": -0.18
+        },
+        {
+          "f": 7071,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 12000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 20000,
+          "tone": 0,
+          "fft": 0
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "isolator LR8 kill high",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 31.5,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 50,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 70.7,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 100,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 160,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 250,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 400,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 790.6,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 1250,
+          "tone": -0.03,
+          "fft": -0.03
+        },
+        {
+          "f": 2500,
+          "tone": -6.02,
+          "fft": -6.02
+        },
+        {
+          "f": 4000,
+          "tone": -33.83,
+          "fft": -33.83
+        },
+        {
+          "f": 7071,
+          "tone": -76.85,
+          "fft": -76.85
+        },
+        {
+          "f": 12000,
+          "tone": -125.16,
+          "fft": -125.08
+        },
+        {
+          "f": 20000,
+          "tone": -207.36,
+          "fft": -160.95
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "eq flat",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 31.5,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 50,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 70.7,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 100,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 160,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 250,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 400,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 790.6,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 1250,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 2500,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 4000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 7071,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 12000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 20000,
+          "tone": 0,
+          "fft": 0
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "eq cut low -26dB",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": -26,
+          "fft": -26
+        },
+        {
+          "f": 31.5,
+          "tone": -25.98,
+          "fft": -25.98
+        },
+        {
+          "f": 50,
+          "tone": -25.86,
+          "fft": -25.86
+        },
+        {
+          "f": 70.7,
+          "tone": -25.48,
+          "fft": -25.48
+        },
+        {
+          "f": 100,
+          "tone": -24.21,
+          "fft": -24.21
+        },
+        {
+          "f": 160,
+          "tone": -19.65,
+          "fft": -19.65
+        },
+        {
+          "f": 250,
+          "tone": -13,
+          "fft": -13
+        },
+        {
+          "f": 400,
+          "tone": -6.03,
+          "fft": -6.03
+        },
+        {
+          "f": 790.6,
+          "tone": -0.79,
+          "fft": -0.79
+        },
+        {
+          "f": 1250,
+          "tone": -0.13,
+          "fft": -0.13
+        },
+        {
+          "f": 2500,
+          "tone": -0.01,
+          "fft": -0.01
+        },
+        {
+          "f": 4000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 7071,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 12000,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 20000,
+          "tone": 0,
+          "fft": 0
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "eq cut mid -26dB",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": -0.43,
+          "fft": -0.43
+        },
+        {
+          "f": 31.5,
+          "tone": -0.99,
+          "fft": -0.99
+        },
+        {
+          "f": 50,
+          "tone": -2.17,
+          "fft": -2.17
+        },
+        {
+          "f": 70.7,
+          "tone": -3.62,
+          "fft": -3.62
+        },
+        {
+          "f": 100,
+          "tone": -5.61,
+          "fft": -5.61
+        },
+        {
+          "f": 160,
+          "tone": -9.05,
+          "fft": -9.05
+        },
+        {
+          "f": 250,
+          "tone": -12.99,
+          "fft": -12.99
+        },
+        {
+          "f": 400,
+          "tone": -18.04,
+          "fft": -18.04
+        },
+        {
+          "f": 790.6,
+          "tone": -26,
+          "fft": -26
+        },
+        {
+          "f": 1250,
+          "tone": -20.93,
+          "fft": -20.93
+        },
+        {
+          "f": 2500,
+          "tone": -12.92,
+          "fft": -12.92
+        },
+        {
+          "f": 4000,
+          "tone": -8.69,
+          "fft": -8.69
+        },
+        {
+          "f": 7071,
+          "tone": -4.42,
+          "fft": -4.42
+        },
+        {
+          "f": 12000,
+          "tone": -1.57,
+          "fft": -1.57
+        },
+        {
+          "f": 20000,
+          "tone": -0.13,
+          "fft": -0.13
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    },
+    {
+      "label": "eq cut high -26dB",
+      "maxDiffDb": 0,
+      "rows": [
+        {
+          "f": 20,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 31.5,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 50,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 70.7,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 100,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 160,
+          "tone": 0,
+          "fft": 0
+        },
+        {
+          "f": 250,
+          "tone": -0.01,
+          "fft": -0.01
+        },
+        {
+          "f": 400,
+          "tone": -0.05,
+          "fft": -0.05
+        },
+        {
+          "f": 790.6,
+          "tone": -0.76,
+          "fft": -0.77
+        },
+        {
+          "f": 1250,
+          "tone": -3.44,
+          "fft": -3.44
+        },
+        {
+          "f": 2500,
+          "tone": -13,
+          "fft": -13
+        },
+        {
+          "f": 4000,
+          "tone": -20.15,
+          "fft": -20.15
+        },
+        {
+          "f": 7071,
+          "tone": -25.07,
+          "fft": -25.07
+        },
+        {
+          "f": 12000,
+          "tone": -25.94,
+          "fft": -25.94
+        },
+        {
+          "f": 20000,
+          "tone": -26,
+          "fft": -26
+        }
+      ],
+      "centers": {
+        "low": 70.71067811865476,
+        "mid": 790.5694150420949,
+        "high": 7071.067811865475
+      }
+    }
+  ],
+  "sweep": [
+    {
+      "order": 4,
+      "f1": 120,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0006,
+      "killLow": {
+        "reach60UpHz": 20.9,
+        "centerDb": -31.35,
+        "centerWindowMaxDb": -23.79
+      },
+      "killMid": {
+        "centerDb": -46.91,
+        "centerWindowMaxDb": -43.57,
+        "bandMinDb": -46.91,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 11431.6,
+        "centerDb": -38.53,
+        "centerWindowMaxDb": -29.69
+      }
+    },
+    {
+      "order": 4,
+      "f1": 150,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0003,
+      "killLow": {
+        "reach60UpHz": 26.7,
+        "centerDb": -35.16,
+        "centerWindowMaxDb": -27.44
+      },
+      "killMid": {
+        "centerDb": -43.05,
+        "centerWindowMaxDb": -39.72,
+        "bandMinDb": -43.06,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 11431.6,
+        "centerDb": -38.53,
+        "centerWindowMaxDb": -29.69
+      }
+    },
+    {
+      "order": 4,
+      "f1": 200,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 35.5,
+        "centerDb": -40.09,
+        "centerWindowMaxDb": -32.28
+      },
+      "killMid": {
+        "centerDb": -38.09,
+        "centerWindowMaxDb": -34.78,
+        "bandMinDb": -38.09,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 11431.6,
+        "centerDb": -38.53,
+        "centerWindowMaxDb": -29.69
+      }
+    },
+    {
+      "order": 4,
+      "f1": 250,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 44.3,
+        "centerDb": -43.93,
+        "centerWindowMaxDb": -36.03
+      },
+      "killMid": {
+        "centerDb": -34.26,
+        "centerWindowMaxDb": -30.98,
+        "bandMinDb": -34.26,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 11431.6,
+        "centerDb": -38.53,
+        "centerWindowMaxDb": -29.69
+      }
+    },
+    {
+      "order": 4,
+      "f1": 300,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 53.5,
+        "centerDb": -47.1,
+        "centerWindowMaxDb": -39.19
+      },
+      "killMid": {
+        "centerDb": -31.15,
+        "centerWindowMaxDb": -27.91,
+        "bandMinDb": -31.15,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 11432,
+        "centerDb": -38.53,
+        "centerWindowMaxDb": -29.69
+      }
+    },
+    {
+      "order": 4,
+      "f1": 400,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0,
+      "killLow": {
+        "reach60UpHz": 71,
+        "centerDb": -52.09,
+        "centerWindowMaxDb": -44.16
+      },
+      "killMid": {
+        "centerDb": -26.29,
+        "centerWindowMaxDb": -23.16,
+        "bandMinDb": -26.29,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 11432.7,
+        "centerDb": -38.52,
+        "centerWindowMaxDb": -29.68
+      }
+    },
+    {
+      "order": 4,
+      "f1": 250,
+      "f2": 1500,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 44.3,
+        "centerDb": -43.93,
+        "centerWindowMaxDb": -36.03
+      },
+      "killMid": {
+        "centerDb": -25.51,
+        "centerWindowMaxDb": -22.46,
+        "bandMinDb": -25.51,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 7727.8,
+        "centerDb": -46.46,
+        "centerWindowMaxDb": -37.92
+      }
+    },
+    {
+      "order": 4,
+      "f1": 250,
+      "f2": 2000,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 44.3,
+        "centerDb": -43.93,
+        "centerWindowMaxDb": -36.03
+      },
+      "killMid": {
+        "centerDb": -30.4,
+        "centerWindowMaxDb": -27.21,
+        "bandMinDb": -30.4,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 9735.7,
+        "centerDb": -41.94,
+        "centerWindowMaxDb": -33.25
+      }
+    },
+    {
+      "order": 4,
+      "f1": 250,
+      "f2": 3500,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 44.3,
+        "centerDb": -43.93,
+        "centerWindowMaxDb": -36.03
+      },
+      "killMid": {
+        "centerDb": -40.19,
+        "centerWindowMaxDb": -36.77,
+        "bandMinDb": -40.19,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 14043.5,
+        "centerDb": -33.58,
+        "centerWindowMaxDb": -24.46
+      }
+    },
+    {
+      "order": 4,
+      "f1": 250,
+      "f2": 5000,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 44.3,
+        "centerDb": -43.93,
+        "centerWindowMaxDb": -36.03
+      },
+      "killMid": {
+        "centerDb": -46.67,
+        "centerWindowMaxDb": -43,
+        "bandMinDb": -46.69,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 16625.6,
+        "centerDb": -28.66,
+        "centerWindowMaxDb": -19.14
+      }
+    },
+    {
+      "order": 8,
+      "f1": 120,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0004,
+      "killLow": {
+        "reach60UpHz": 50.5,
+        "centerDb": -62.3,
+        "centerWindowMaxDb": -46.5
+      },
+      "killMid": {
+        "centerDb": -100.3,
+        "centerWindowMaxDb": -89.47,
+        "bandMinDb": -100.31,
+        "widest60": {
+          "from": 284.5,
+          "to": 1062,
+          "octaves": 1.9
+        }
+      },
+      "killHigh": {
+        "reach60DownHz": 5701.2,
+        "centerDb": -76.85,
+        "centerWindowMaxDb": -58.81
+      }
+    },
+    {
+      "order": 8,
+      "f1": 150,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0012,
+      "killLow": {
+        "reach60UpHz": 63.4,
+        "centerDb": -69.61,
+        "centerWindowMaxDb": -54.34
+      },
+      "killMid": {
+        "centerDb": -92.12,
+        "centerWindowMaxDb": -81.59,
+        "bandMinDb": -92.13,
+        "widest60": {
+          "from": 356,
+          "to": 1062,
+          "octaves": 1.58
+        }
+      },
+      "killHigh": {
+        "reach60DownHz": 5701.2,
+        "centerDb": -76.85,
+        "centerWindowMaxDb": -58.81
+      }
+    },
+    {
+      "order": 8,
+      "f1": 200,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0002,
+      "killLow": {
+        "reach60UpHz": 84.2,
+        "centerDb": -79.29,
+        "centerWindowMaxDb": -64.12
+      },
+      "killMid": {
+        "centerDb": -82.04,
+        "centerWindowMaxDb": -71.52,
+        "bandMinDb": -82.04,
+        "widest60": {
+          "from": 474.2,
+          "to": 1061.6,
+          "octaves": 1.16
+        }
+      },
+      "killHigh": {
+        "reach60DownHz": 5701.2,
+        "centerDb": -76.85,
+        "centerWindowMaxDb": -58.81
+      }
+    },
+    {
+      "order": 8,
+      "f1": 250,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 105.5,
+        "centerDb": -88.69,
+        "centerWindowMaxDb": -71.94
+      },
+      "killMid": {
+        "centerDb": -74.29,
+        "centerWindowMaxDb": -63.8,
+        "bandMinDb": -74.29,
+        "widest60": {
+          "from": 593.3,
+          "to": 1060.5,
+          "octaves": 0.84
+        }
+      },
+      "killHigh": {
+        "reach60DownHz": 5701.2,
+        "centerDb": -76.85,
+        "centerWindowMaxDb": -58.81
+      }
+    },
+    {
+      "order": 8,
+      "f1": 300,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 126.3,
+        "centerDb": -94.25,
+        "centerWindowMaxDb": -78.14
+      },
+      "killMid": {
+        "centerDb": -67.94,
+        "centerWindowMaxDb": -57.46,
+        "bandMinDb": -67.94,
+        "widest60": {
+          "from": 714.8,
+          "to": 1056.2,
+          "octaves": 0.56
+        }
+      },
+      "killHigh": {
+        "reach60DownHz": 5701.2,
+        "centerDb": -76.85,
+        "centerWindowMaxDb": -58.81
+      }
+    },
+    {
+      "order": 8,
+      "f1": 400,
+      "f2": 2500,
+      "flatMaxAbsDevDb": 0,
+      "killLow": {
+        "reach60UpHz": 168.5,
+        "centerDb": -104.76,
+        "centerWindowMaxDb": -88.36
+      },
+      "killMid": {
+        "centerDb": -57.96,
+        "centerWindowMaxDb": -47.52,
+        "bandMinDb": -57.96,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 5701.2,
+        "centerDb": -76.85,
+        "centerWindowMaxDb": -58.81
+      }
+    },
+    {
+      "order": 8,
+      "f1": 250,
+      "f2": 1500,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 105.5,
+        "centerDb": -88.76,
+        "centerWindowMaxDb": -71.96
+      },
+      "killMid": {
+        "centerDb": -56.34,
+        "centerWindowMaxDb": -46.09,
+        "bandMinDb": -56.34,
+        "widest60": null
+      },
+      "killHigh": {
+        "reach60DownHz": 3505.4,
+        "centerDb": -92.84,
+        "centerWindowMaxDb": -75.63
+      }
+    },
+    {
+      "order": 8,
+      "f1": 250,
+      "f2": 2000,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 105.5,
+        "centerDb": -88.66,
+        "centerWindowMaxDb": -71.93
+      },
+      "killMid": {
+        "centerDb": -66.43,
+        "centerWindowMaxDb": -56.05,
+        "bandMinDb": -66.43,
+        "widest60": {
+          "from": 597.3,
+          "to": 840.8,
+          "octaves": 0.49
+        }
+      },
+      "killHigh": {
+        "reach60DownHz": 4623,
+        "centerDb": -83.74,
+        "centerWindowMaxDb": -66.12
+      }
+    },
+    {
+      "order": 8,
+      "f1": 250,
+      "f2": 3500,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 105.5,
+        "centerDb": -88.69,
+        "centerWindowMaxDb": -71.94
+      },
+      "killMid": {
+        "centerDb": -86.3,
+        "centerWindowMaxDb": -75.52,
+        "bandMinDb": -86.32,
+        "widest60": {
+          "from": 592.9,
+          "to": 1497.4,
+          "octaves": 1.34
+        }
+      },
+      "killHigh": {
+        "reach60DownHz": 7716.4,
+        "centerDb": -66.81,
+        "centerWindowMaxDb": -47.89
+      }
+    },
+    {
+      "order": 8,
+      "f1": 250,
+      "f2": 5000,
+      "flatMaxAbsDevDb": 0.0001,
+      "killLow": {
+        "reach60UpHz": 105.5,
+        "centerDb": -88.68,
+        "centerWindowMaxDb": -71.94
+      },
+      "killMid": {
+        "centerDb": -99.15,
+        "centerWindowMaxDb": -87.94,
+        "bandMinDb": -99.27,
+        "widest60": {
+          "from": 592.5,
+          "to": 2172.4,
+          "octaves": 1.87
+        }
+      },
+      "killHigh": {
+        "reach60DownHz": 10354.6,
+        "centerDb": -56.68,
+        "centerWindowMaxDb": -36.38
+      }
+    }
+  ],
+  "elapsedSec": 8.5
+}

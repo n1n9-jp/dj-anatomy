@@ -1,7 +1,6 @@
 // M1（最初の画面）の E2E。計画 docs/plan.md の 1.2（DebugApi）、2章 E-0、5章 M1。
 //
-// 【I-1 が完了するまで skip】。I-1 は、下の `export const skip` の1行を消すだけでこのテストを動かせる
-//  （`cd app && npm run test:e2e -- m1`）。手順は app/README.md の「E2E（M1）」。
+// I-1 で skip を外した（`cd app && npm run test:e2e -- m1`）。手順は app/README.md の「E2E（M1）」。
 //
 // 試験用の曲（tools/make-fixture.mjs の出力。リポジトリには入れない）：
 //   環境変数 DJ_FIXTURES（既定 /home/claude/fixtures）から、テスト中だけ `/__fixtures/<名前>.m4a` で配信する。
@@ -22,7 +21,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const skip = 'I-1 の完了まで';
 export const timeout = 180000;   // preview 用のビルドも含む
 
 const FIXTURES = process.env.DJ_FIXTURES || '/home/claude/fixtures';
@@ -76,7 +74,7 @@ async function preflight(page) {
   }, BASE_API, EXTRA_API);
   if (info.noDj) {
     assert.fail('window.__dj がない。?test のとき main.ts が installDebug(本物の DebugApi) を呼ぶ必要がある（src/debug.ts）。'
-      + 'このテストは I-1 の完了まで skip にしてある（m1.test.mjs の export const skip）');
+      + '（src/main.ts の末尾）');
   }
   if (info.missing) {
     const extra = info.missing.filter((k) => EXTRA_API.includes(k));

@@ -1,0 +1,44 @@
+/* 画面の組み立て（I-1）。枠（grid）は index.html、部品の見た目は ui/*.css。ここは領域の中の並べ方だけ。 */
+
+/* ---- ヘッダ ---- */
+[data-region="header"] { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.app-title { display: flex; align-items: baseline; gap: 8px; }
+.app-name { font: italic 600 20px var(--font-serif); }
+.app-set { font: 12px var(--font-mono); color: var(--ink-soft); }
+.app-status { display: flex; align-items: baseline; gap: 10px; font: 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.app-status .cap { font-size: 11px; color: var(--ink-soft); }
+.app-status .mono { font-family: var(--font-mono); }
+.app-bpm { margin-left: 18px; }
+.app-bpm b { font-weight: 600; }
+.app-bpm .sep { color: var(--ink-soft); }
+.deck-a-text { color: var(--deck-a); font-weight: 600; }
+.deck-b-text { color: var(--deck-b-text); font-weight: 600; }
+
+/* ---- 寄り：A の波形／ずれ表示／B の波形 ---- */
+.zoom { display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); }
+.zoom .wave { position: relative; min-height: 0; overflow: hidden; }
+.zoom .wave[data-deck="A"] { border-bottom: 1px solid var(--rule); }
+.zoom .wave[data-deck="B"] { border-top: 1px solid var(--rule); }
+.wave-tag {
+  position: absolute; z-index: 1; top: 6px; left: 8px; padding: 1px 7px; border-radius: 9px;
+  font: 600 12px var(--font-mono); background: color-mix(in srgb, var(--paper) 85%, transparent);
+}
+.wave[data-deck="A"] .wave-tag { color: var(--deck-a); }
+.wave[data-deck="B"] .wave-tag { color: var(--deck-b-text); }
+.wave-empty {
+  position: absolute; z-index: 1; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 12px var(--font-sans); color: var(--ink-soft); pointer-events: none;
+}
+.wave-empty:empty { display: none; }
+.meter-row { display: flex; justify-content: center; padding: 2px 16px; }
+/* メーターの SVG は幅に比例して高さが決まる（640×128）。寄りの高さを波形に残すため、幅の上限で高さを抑える */
+.meter-host { width: 100%; max-width: 480px; }
+
+/* ---- デッキ・ミキサー ---- */
+[data-region="deckA"] > .panel, [data-region="deckB"] > .panel, [data-region="mixer"] > .panel { height: 100%; min-width: 0; }
+
+/* ---- 一行 ---- */
+[data-region="hint"] { display: flex; align-items: center; gap: 8px; padding: 0 16px; font-size: 12px; white-space: nowrap; }
+.hint-dot { color: var(--ink-soft); font-size: 10px; }
+.hint-text { overflow: hidden; text-overflow: ellipsis; }
+[data-region="hint"].is-warn .hint-dot, [data-region="hint"].is-warn .hint-text { color: var(--error); }

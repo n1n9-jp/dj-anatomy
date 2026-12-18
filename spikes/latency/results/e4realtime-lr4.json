@@ -1,0 +1,299 @@
+{
+ "cond": {
+  "dur": 600,
+  "order": 4,
+  "draw": true,
+  "fftSize": 2048,
+  "loopSec": 120
+ },
+ "biquadsPerChannel": 9,
+ "startStats": {
+  "underrunDuration": 0,
+  "underrunEvents": 0,
+  "totalDuration": 1.0158,
+  "averageLatency": 0.0344,
+  "minimumLatency": 0,
+  "maximumLatency": 0.04
+ },
+ "finalStats": {
+  "underrunDuration": 0,
+  "underrunEvents": 0,
+  "totalDuration": 603.1185,
+  "averageLatency": 0.035,
+  "minimumLatency": 0,
+  "maximumLatency": 0.04
+ },
+ "underrunEventsDuringPlay": 0,
+ "underrunSecDuringPlay": 0,
+ "wallSec": 601.8160999999997,
+ "fps": 59.85549406205653,
+ "frameIntervalMs": {
+  "n": 36021,
+  "mean": 16.66559506954278,
+  "sd": 0.6555702934734772,
+  "min": 6.600000000093132,
+  "max": 24.59999999962747,
+  "maxAbs": 24.59999999962747
+ },
+ "framesOver20ms": 59,
+ "framesOver34ms": 0,
+ "drawMs": {
+  "n": 36022,
+  "mean": 0.4095358392083327,
+  "sd": 0.3266686550133621,
+  "min": 0.09999999962747097,
+  "max": 6.599999999627471,
+  "maxAbs": 6.599999999627471
+ },
+ "checkpoints": [
+  {
+   "t": 30.013333333333332,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 31.069599999999998,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.04124920450305
+  },
+  {
+   "t": 60.024,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 61.126,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.01909016856282
+  },
+  {
+   "t": 90.048,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 91.1798,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.020943478149576
+  },
+  {
+   "t": 120.05866666666667,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 121.23639999999999,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.01699065513967
+  },
+  {
+   "t": 150.08266666666668,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 151.2901,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00735599833705
+  },
+  {
+   "t": 180.104,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 181.3466,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00947225755644
+  },
+  {
+   "t": 210.11733333333333,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 211.4005,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.008795007786006
+  },
+  {
+   "t": 240.13866666666667,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 241.4569,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00701261688051
+  },
+  {
+   "t": 270.152,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 271.51079999999996,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.0067813474449
+  },
+  {
+   "t": 300.1653333333333,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 301.5646,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00569674336172
+  },
+  {
+   "t": 330.1973333333333,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 331.62109999999996,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00663846530315
+  },
+  {
+   "t": 360.20799999999997,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 361.67490000000004,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00562995223421
+  },
+  {
+   "t": 390.2213333333333,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 391.7314,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.006083636938655
+  },
+  {
+   "t": 420.24266666666665,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 421.78520000000003,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00575857301609
+  },
+  {
+   "t": 450.2453333333333,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 451.84159999999997,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00606323756897
+  },
+  {
+   "t": 480.25866666666667,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 481.8955,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.004235152137575
+  },
+  {
+   "t": 510.27199999999993,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 511.9493,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00457005968124
+  },
+  {
+   "t": 540.2826666666666,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 542.0058,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00482333650875
+  },
+  {
+   "t": 570.2959999999999,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 572.0596999999999,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.005060477617164
+  },
+  {
+   "t": 600.3093333333333,
+   "stats": {
+    "underrunDuration": 0,
+    "underrunEvents": 0,
+    "totalDuration": 601.1137,
+    "averageLatency": 0.035,
+    "minimumLatency": 0,
+    "maximumLatency": 0.04
+   },
+   "fps": 60.00523392496233
+  }
+ ],
+ "_elapsedSec": 603.884,
+ "_env": {
+  "chrome": "Chrome/158.0.8127.107",
+  "cpus": 2,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "platform": "linux 6.18.44-fc-v2836",
+  "memGB": 8,
+  "quick": false
+ }
+}

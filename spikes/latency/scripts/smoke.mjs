@@ -1,0 +1,22 @@
+// index.html を開いて再生し、ページのエラーが出ないか、ずれの表示が出るかを確かめる（音そのものは確かめない）
+import { createServer } from 'vite';
+import puppeteer from 'puppeteer-core';
+const root = new URL('..', import.meta.url).pathname;
+const server = await createServer({ root, server: { port: 5203, hmr: false, watch: null }, logLevel: 'warn' });
+await server.listen();
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+const errors = [];
+const page = await browser.newPage();
+await page.setViewport({ width: 900, height: 1100 });
+page.on('pageerror', (e) => errors.push(e.message));
+await page.goto('http://localhost:5203/index.html');
+await page.$eval('#offset', (el) => { el.value = '20'; });
+await page.click('#play');
+await new Promise((r) => setTimeout(r, 2500));
+const v1 = await page.$eval('#offsetView', (el) => el.textContent);
+const shot = process.argv[2] || '/tmp/latency-page.png';
+await page.screenshot({ path: shot });
+console.log(JSON.stringify({ offsetView: v1, errors, screenshot: shot }));
+await browser.close();
+await server.close();
+process.exit(errors.length ? 1 : 0);

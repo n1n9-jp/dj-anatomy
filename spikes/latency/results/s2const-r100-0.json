@@ -1,0 +1,123 @@
+{
+ "cond": {
+  "offset": 0,
+  "rateA": 1,
+  "rateB": 1,
+  "dur": 60,
+  "keylockB": true,
+  "eqB": null,
+  "order": 8
+ },
+ "renderWallMs": 4481.199999999255,
+ "nominalMs": 0,
+ "clicksA": 127,
+ "clicksB": 127,
+ "pairs": 127,
+ "actual": {
+  "n": 127,
+  "mean": 0,
+  "sd": 0,
+  "min": 0,
+  "max": 0,
+  "maxAbs": 0
+ },
+ "display": {
+  "n": 127,
+  "mean": 0,
+  "sd": 0,
+  "min": 0,
+  "max": 0,
+  "maxAbs": 0
+ },
+ "error": {
+  "n": 127,
+  "mean": 0,
+  "sd": 0,
+  "min": 0,
+  "max": 0,
+  "maxAbs": 0,
+  "within3ms": 1
+ },
+ "posError": {
+  "n": 127,
+  "mean": 0,
+  "sd": 0,
+  "min": 0,
+  "max": 0,
+  "maxAbs": 0,
+  "within3ms": 1
+ },
+ "perDeckA": {
+  "n": 127,
+  "mean": 1.374312239574694,
+  "sd": 0.6278546272697665,
+  "min": 0.5602586864406067,
+  "max": 2.3886577603748904,
+  "maxAbs": 2.3886577603748904
+ },
+ "perDeckB": {
+  "n": 127,
+  "mean": 1.374312239574694,
+  "sd": 0.6278546272697665,
+  "min": 0.5602586864406067,
+  "max": 2.3886577603748904,
+  "maxAbs": 2.3886577603748904
+ },
+ "pass": true,
+ "worst": [
+  {
+   "t": 0.6708713781615204,
+   "actualMs": 0,
+   "dispMs": 0,
+   "errMs": 0,
+   "eA": 0.6317948281871211,
+   "eB": 0.6317948281871211,
+   "posErrMs": 0
+  },
+  {
+   "t": 1.1412503269502465,
+   "actualMs": 0,
+   "dispMs": 0,
+   "errMs": 0,
+   "eA": 2.260743616913155,
+   "eB": 2.260743616913155,
+   "posErrMs": 0
+  },
+  {
+   "t": 1.6100985516653703,
+   "actualMs": 0,
+   "dispMs": 0,
+   "errMs": 0,
+   "eA": 2.358968332036998,
+   "eB": 2.358968332036998,
+   "posErrMs": 0
+  },
+  {
+   "t": 2.078476170586843,
+   "actualMs": 0,
+   "dispMs": 0,
+   "errMs": 0,
+   "eA": 1.9865872535100582,
+   "eB": 1.9865872535100582,
+   "posErrMs": 0
+  },
+  {
+   "t": 2.547107048807101,
+   "actualMs": 0,
+   "dispMs": 0,
+   "errMs": 0,
+   "eA": 1.867465473767288,
+   "eB": 1.867465473767288,
+   "posErrMs": 0
+  }
+ ],
+ "_elapsedSec": 4.78,
+ "_env": {
+  "chrome": "Chrome/158.0.8127.107",
+  "cpus": 2,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "platform": "linux 6.18.44-fc-v2836",
+  "memGB": 8,
+  "quick": false
+ }
+}

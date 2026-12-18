@@ -1,0 +1,128 @@
+{
+ "cond": {
+  "script": "ramp",
+  "offset": 0,
+  "dur": 90,
+  "mode": "now",
+  "lead": 0.07,
+  "draw": true
+ },
+ "clicksA": 192,
+ "clicksB": 191,
+ "actual": {
+  "n": 173,
+  "mean": -10.397918467565018,
+  "sd": 110.46828839142086,
+  "min": -191.76085379336172,
+  "max": 189.62059232531558,
+  "maxAbs": 191.76085379336172
+ },
+ "errorAtClicks": {
+  "n": 173,
+  "mean": -0.10737141241293556,
+  "sd": 0.8921498813425089,
+  "min": -1.936030508437355,
+  "max": 2.0326242435118047,
+  "maxAbs": 2.0326242435118047,
+  "within3ms": 1
+ },
+ "errorPerFrame": {
+  "n": 4884,
+  "mean": -0.1285396628355484,
+  "sd": 0.8538421551914047,
+  "min": -1.9357798037226104,
+  "max": 2.025218510839963,
+  "maxAbs": 2.025218510839963,
+  "within3ms": 1
+ },
+ "errorPerFrameIfCurrentTime": {
+  "n": 4884,
+  "mean": 0.07978754642077618,
+  "sd": 0.8681486647288363,
+  "min": -1.9367407607473979,
+  "max": 2.636202365268275,
+  "maxAbs": 2.636202365268275,
+  "within3ms": 1
+ },
+ "pass": true,
+ "frameIntervalMs": {
+  "n": 5402,
+  "mean": 16.663032210292517,
+  "sd": 0.4876800462864963,
+  "min": 7,
+  "max": 21.200000000186265,
+  "maxAbs": 21.200000000186265
+ },
+ "currentTimeMinusAudibleMs": {
+  "n": 5403,
+  "mean": 36.12857329261765,
+  "sd": 2.856744060715424,
+  "min": 29.465166666483356,
+  "max": 42.13166666685453,
+  "maxAbs": 42.13166666685453
+ },
+ "playbackStats": {
+  "underrunDuration": 0.01,
+  "underrunEvents": 1,
+  "totalDuration": 90.19810000000001,
+  "averageLatency": 0.0351,
+  "minimumLatency": 0,
+  "maximumLatency": 0.040100000000000004
+ },
+ "startStats": {
+  "underrunDuration": 0,
+  "underrunEvents": 0,
+  "totalDuration": 0.0027,
+  "averageLatency": 0,
+  "minimumLatency": 0,
+  "maximumLatency": 0
+ },
+ "baseLatency": 0.010020833333333333,
+ "outputLatency": 0.032,
+ "worstFrames": [
+  {
+   "t": 61.010617833333235,
+   "dispMs": -88.20574417983705,
+   "actualMs": -90.23096269067702,
+   "errMs": 2.025218510839963,
+   "errCurMs": 2.6185862357181975
+  },
+  {
+   "t": 60.99446616666658,
+   "dispMs": -88.46211984119701,
+   "actualMs": -90.48356250588675,
+   "errMs": 2.0214426646897437,
+   "errCurMs": 2.574889754626298
+  },
+  {
+   "t": 61.02948649999962,
+   "dispMs": -87.90624153433446,
+   "actualMs": -89.90995448161408,
+   "errMs": 2.003712947279624,
+   "errCurMs": 2.636202365268275
+  },
+  {
+   "t": 60.9788433333337,
+   "dispMs": -88.71010132268219,
+   "actualMs": -90.71344908266457,
+   "errMs": 2.0033477599823755,
+   "errCurMs": 2.635464162090841
+  },
+  {
+   "t": 61.043895333333516,
+   "dispMs": -87.67752989410296,
+   "actualMs": -89.66482037304242,
+   "errMs": 1.9872904789394568,
+   "errCurMs": 2.518052383698489
+  }
+ ],
+ "_elapsedSec": 91.11,
+ "_env": {
+  "chrome": "Chrome/158.0.8127.107",
+  "cpus": 2,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "platform": "linux 6.18.44-fc-v2836",
+  "memGB": 8,
+  "quick": false
+ }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "dj-anatomy-spike-latency",
+  "private": true,
+  "version": "0.0.0",
+  "description": "技術検証 S2（2デッキの相対表示の精度）と E4（再生中の負荷）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "measure": "node scripts/measure.mjs",
+    "measure:quick": "node scripts/measure.mjs --quick",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "signalsmith-stretch": "1.3.2"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.19.0",
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,29 @@
+{
+ "spinMsPerQuantum": 4,
+ "quantumMs": 2.6666666666666665,
+ "before": {
+  "underrunDuration": 0,
+  "underrunEvents": 0,
+  "totalDuration": 1.037,
+  "averageLatency": 0.0344,
+  "minimumLatency": 0,
+  "maximumLatency": 0.040100000000000004
+ },
+ "after": {
+  "underrunDuration": 5.9818999999999996,
+  "underrunEvents": 597,
+  "totalDuration": 15.043700000000001,
+  "averageLatency": 0.0349,
+  "minimumLatency": 0,
+  "maximumLatency": 0.040100000000000004
+ },
+ "_elapsedSec": 10.143,
+ "_env": {
+  "chrome": "Chrome/158.0.8127.107",
+  "cpus": 2,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "platform": "linux 6.18.44-fc-v2836",
+  "memGB": 8,
+  "quick": false
+ }
+}

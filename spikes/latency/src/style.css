@@ -1,0 +1,23 @@
+/* spikes/keylock/src/style.css から写した */
+:root { --bg: #fafaf7; --ink: #1d1d1b; --sub: #6b6b66; --line: #b9b9b2; --accent: #2f5d8a; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1b1b1a; --ink: #ecece6; --sub: #a3a39c; --line: #5a5a55; --accent: #8fb6dd; } }
+body { background: var(--bg); color: var(--ink); font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height: 1.7; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+p.note, .note { color: var(--sub); font-size: .9rem; }
+button { font: inherit; padding: .35rem .9rem; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 4px; cursor: pointer; }
+button.on { background: var(--ink); color: var(--bg); }
+select, input[type=number], input[type=file] { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: .2rem .4rem; }
+.row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .6rem 0; }
+.grid { display: grid; grid-template-columns: 9rem repeat(3, 1fr); gap: .4rem; align-items: center; }
+.mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+/* 1点を選ぶスライダー */
+.seek { -webkit-appearance: none; appearance: none; background: transparent; height: 28px; margin: 0; cursor: ew-resize; width: 100%; }
+.seek::-webkit-slider-runnable-track { height: 2px; background: var(--line); border-radius: 1px; }
+.seek::-moz-range-track { height: 2px; background: var(--line); border-radius: 1px; }
+.seek::-moz-range-progress { background: transparent; }
+.seek::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -9px; border: 3px solid var(--bg); border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+.seek::-moz-range-thumb { width: 14px; height: 14px; border: 3px solid var(--bg); border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+.deck { border-top: 1px solid var(--line); padding-top: .4rem; margin-top: .8rem; }
+canvas#viz { width: 100%; height: auto; border: 1px solid var(--line); }
+.big { font-size: 1.6rem; }
+.eqgrid { display: grid; grid-template-columns: 6rem 1fr; gap: 0 .6rem; align-items: center; }

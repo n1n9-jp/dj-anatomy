@@ -1,0 +1,24 @@
+{
+ "cond": {
+  "dur": 60,
+  "order": 4,
+  "stretch": false,
+  "repeat": 3
+ },
+ "wallSec": [
+  0.7872000000001863,
+  0.7930999999996274,
+  0.7945
+ ],
+ "medianWallSec": 0.7930999999996274,
+ "realtimeFactor": 75.65250283700439,
+ "_elapsedSec": 5.71,
+ "_env": {
+  "chrome": "Chrome/158.0.8127.107",
+  "cpus": 2,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "platform": "linux 6.18.44-fc-v2836",
+  "memGB": 8,
+  "quick": false
+ }
+}

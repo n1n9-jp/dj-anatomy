@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2デッキのずれ表示の試作（S2・E4）</title><link rel="stylesheet" href="/src/style.css">
+<body>
+<h1>2デッキのずれ表示の試作</h1>
+<p class="note">デッキ A・B ともクリック列（A は 128BPM、B は 126BPM）。経路はデッキごとに signalsmith-stretch → アイソレーター型EQ（LR8）→ チャンネルフェーダー → クロスフェーダー → 出力。ずれの表示は schedule() の区間から計算している（requestAnimationFrame ごと、getOutputTimestamp() で外挿）。</p>
+<div class="row">
+  <label>B を A から <input type="number" id="offset" value="0" step="1" style="width:5rem"> ms ずらして</label>
+  <button id="play">頭出しして再生</button>
+  <button id="stop">停止</button>
+</div>
+<p class="mono big" id="offsetView">A→B —</p>
+<canvas id="viz" width="960" height="320"></canvas>
+<div id="decks"></div>
+<div class="deck">
+  <label for="xf">クロスフェーダー</label>
+  <input type="range" class="seek" id="xf" min="0" max="1000" value="500" aria-label="クロスフェーダー">
+</div>
+<p class="note">速度のつまみは「すぐ反映」で送る（S2 の測定で、70ms 先の予約を16msごとに送ると表示がずれたため）。スピーカーまでの遅延は表示に含めていない。</p>
+<script type="module" src="/src/app.js"></script>
+</body></html>

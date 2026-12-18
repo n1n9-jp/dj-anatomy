@@ -1,0 +1,95 @@
+{
+ "cond": {
+  "order": 4,
+  "unit": 2000,
+  "stepSec": 3,
+  "draw": true
+ },
+ "unitMsMainThread": 0.3300000000046566,
+ "quantumMs": 2.6666666666666665,
+ "steps": [
+  {
+   "units": 0,
+   "approxMsPerQuantum": 0,
+   "underrunEvents": 0,
+   "underrunSec": 0
+  },
+  {
+   "units": 34,
+   "approxMsPerQuantum": 11.220000000158326,
+   "underrunEvents": 0,
+   "underrunSec": 0
+  },
+  {
+   "units": 35,
+   "approxMsPerQuantum": 11.550000000162981,
+   "underrunEvents": 0,
+   "underrunSec": 0
+  },
+  {
+   "units": 36,
+   "approxMsPerQuantum": 11.88000000016764,
+   "underrunEvents": 0,
+   "underrunSec": 0
+  },
+  {
+   "units": 37,
+   "approxMsPerQuantum": 12.210000000172295,
+   "underrunEvents": 0,
+   "underrunSec": 0
+  },
+  {
+   "units": 38,
+   "approxMsPerQuantum": 12.540000000176951,
+   "underrunEvents": 0,
+   "underrunSec": 0
+  },
+  {
+   "units": 39,
+   "approxMsPerQuantum": 12.870000000181609,
+   "underrunEvents": 0,
+   "underrunSec": 0
+  },
+  {
+   "units": 40,
+   "approxMsPerQuantum": 13.200000000186265,
+   "underrunEvents": 0,
+   "underrunSec": 0
+  },
+  {
+   "units": 41,
+   "approxMsPerQuantum": 13.530000000190922,
+   "underrunEvents": 0,
+   "underrunSec": 0
+  },
+  {
+   "units": 42,
+   "approxMsPerQuantum": 13.860000000195578,
+   "underrunEvents": 1,
+   "underrunSec": 0.01
+  },
+  {
+   "units": 43,
+   "approxMsPerQuantum": 14.190000000200234,
+   "underrunEvents": 231,
+   "underrunSec": 2.3146
+  },
+  {
+   "units": 44,
+   "approxMsPerQuantum": 14.520000000204892,
+   "underrunEvents": 296,
+   "underrunSec": 2.9659
+  }
+ ],
+ "firstUnderrunUnits": 42,
+ "ignoreA": -0.6801991294929102,
+ "_elapsedSec": 45.469,
+ "_env": {
+  "chrome": "Chrome/158.0.8127.107",
+  "cpus": 2,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "platform": "linux 6.18.44-fc-v2836",
+  "memGB": 8,
+  "quick": false
+ }
+}

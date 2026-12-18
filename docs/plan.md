@@ -157,6 +157,10 @@ export interface DebugApi {
 - ずれ判定の「合っている」の閾値は ±25ms（`docs/specs/drift.md`）。
 - I-1 の完了報告では、E2E が「0 skipped」で通ったことを示す。
 
+- 音が同じでタグだけ違う曲（Track.id がぶつかる）は、M1 では main.ts の暫定の回避（後から読んだ側の id に `#デッキ名` を付ける）で扱う。デッキごとに Track を持つかどうかは ST-1（ハッシュでの照合）の前に決める。
+- 曲名欄は当面ファイル名（拡張子なし）。TrackMeta に title・artist を足すのは types を変える次の機会にまとめる。
+- 残っている見た目の点：引きの枠が左上の「引き　追従中」の文字に重なる（O-1 で直す）。ずれ表示は A と B の波形の間に置いた（設計書 3.1 の「ミキサー＋ずれ表示」とは違う。矢崎の目視で決める）。
+
 ### 1.4 I-1 で守ること（各レビューの指摘をまとめたもの）
 
 - 時間の軸は2つある。音の予約と `DeckEngine` の位置は `AudioContext.currentTime`、画面の描画とずれの計算は `clock.outputNow()`（`getOutputTimestamp` から求めた「いま耳に届いている時刻」）。描画で currentTime を使わない。

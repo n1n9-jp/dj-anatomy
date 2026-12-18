@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NUDGE_AMOUNT, createActions, createInitialState, cuePositionOf } from '../../src/state/actions';
-import type { Actions } from '../../src/state/actions';
+import type { Actions, LoadedTrack } from '../../src/state/actions';
 import { createSetLog } from '../../src/state/setlog';
 import { createStore } from '../../src/state/store';
-import type { AppState, DeckEngine, DeckId, EqKind, Grid, Mixer, MixerChannel, Track } from '../../src/types';
+import type { AppState, DeckEngine, DeckId, EqKind, Grid, MikCue, Mixer, MixerChannel, Track, TrackAnalysis } from '../../src/types';
 
 // ---- 偽物 ----
 function fakeEngine(id: DeckId) {
   const calls: [string, ...unknown[]][] = [];
   const e = {
     id, output: {} as AudioNode, pos: 0 as number | null, failStart: false, failLoad: false,
-    loadGate: null as null | Promise<void>,
+    loadGate: null as null | Promise<void>, unloadGate: null as null | Promise<void>,
     async load(buf: AudioBuffer) { calls.push(['load', buf]); if (e.loadGate) await e.loadGate; if (e.failLoad) throw new Error('load ng'); },
-    async unload() { calls.push(['unload']); },
+    async unload() { calls.push(['unload']); if (e.unloadGate) await e.unloadGate; },
     async start(sec: number, at?: number) { calls.push(['start', sec, at]); if (e.failStart) throw new Error('start ng'); },
     async stop(at?: number) { calls.push(['stop', at]); },
     async setRate(rate: number, opts?: { at?: number }) { calls.push(['setRate', rate, opts]); },
@@ -43,7 +43,29 @@ const mkTrack = (id: string, over: Partial<Track> = {}): Track => ({
 });
 const file = (name: string) => ({ name }) as unknown as File;
 
-function setup(opts: { loader?: (f: File) => Promise<{ track: Track; buffer: AudioBuffer }> } = {}) {
+const analysisOf = (id = 'a'): TrackAnalysis =>
+  ({ analyzer: id, waveform: { pointsPerSec: 1, low: new Float32Array(1), mid: new Float32Array(1), high: new Float32Array(1) }, bars: [], drift: null });
+type Deferred = { promise: Promise<TrackAnalysis | null>; resolve(a: TrackAnalysis | null): void; reject(e: unknown): void };
+const deferred = (): Deferred => {
+  let resolve!: Deferred['resolve']; let reject!: Deferred['reject'];
+  const promise = new Promise<TrackAnalysis | null>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+};
+type Helpers = ReturnType<typeof makeHelpers>;
+function makeHelpers() {
+  const cancels: string[] = [];
+  const analyses: Record<string, Deferred> = {};
+  const isCurrents: Record<string, () => boolean> = {};
+  /** 解析を手動で解決できる LoadedTrack。cancel は名前を cancels に積む */
+  const loaded = (track: Track, name = track.id): LoadedTrack => {
+    const d = (analyses[name] = deferred());
+    return { track, buffer: { name } as unknown as AudioBuffer, analysis: d.promise, cancel: () => { cancels.push(name); } };
+  };
+  return { cancels, analyses, isCurrents, loaded };
+}
+type Loader = (f: File, o: { isCurrent(): boolean }, h: Helpers) => Promise<LoadedTrack>;
+
+function setup(opts: { loader?: Loader } = {}) {
   const store = createStore<AppState>(createInitialState({ setId: 's', startedAt: 0 }));
   let ms = 0;
   const log = createSetLog({ now: () => ms, startedAt: 123 });
@@ -53,12 +75,16 @@ function setup(opts: { loader?: (f: File) => Promise<{ track: Track; buffer: Aud
   const mixer = { channels, setCrossfader: (x: number) => xfCalls.push(x), master: {} as GainNode } as Mixer;
   let audioNow = 10;
   let offset = 0;
-  const loadTrack = vi.fn(opts.loader ?? (async (f: File) => ({ track: mkTrack(f.name), buffer: { name: f.name } as unknown as AudioBuffer })));
+  const h = makeHelpers();
+  const loadTrack = vi.fn((f: File, o: { isCurrent(): boolean }) => {
+    h.isCurrents[f.name] = o.isCurrent;
+    return opts.loader ? opts.loader(f, o, h) : Promise.resolve(h.loaded(mkTrack(f.name)));
+  });
   const onError = vi.fn();
   const a: Actions = createActions({ store, log, engines, mixer, loadTrack, audioNow: () => audioNow, onError });
   const notified = vi.fn();
   store.subscribe(notified);
-  return { store, log, engines, channels, xfCalls, mixer, a, loadTrack, onError, notified,
+  return { store, log, engines, channels, xfCalls, mixer, a, loadTrack, onError, notified, h,
     at: (sec: number) => { ms = sec * 1000; }, setAudioNow: (t: number) => { audioNow = t; },
     mark: () => { offset = log.events().length; }, ev: () => log.events().slice(offset), st: () => store.get() };
 }
@@ -89,8 +115,13 @@ describe('初期状態・結線', () => {
   });
 });
 
+const loadNames = (calls: [string, ...unknown[]][]) =>
+  names(calls).filter(([n]) => n === 'load' || n === 'unload').map(([n, b]) => (n === 'load' ? `load:${(b as { name: string }).name}` : 'unload'));
+const gatedLoader = (gates: Record<string, (t: Track) => void>): Loader => (f, _o, h) =>
+  new Promise((res) => { gates[f.name] = (track) => res(h.loaded(track, f.name)); });
+
 describe('読み込み', () => {
-  it('loading → ready。trackId・tracks・エンジン load・Cue 1 で待機・load イベント', async () => {
+  it('loading → ready。trackId・tracks・エンジン unload→load・Cue 1 で待機・load イベント', async () => {
     const s = setup();
     const p = s.a.loadFile('A', file('t1'));
     expect(s.st().decks.A.status).toBe('loading');
@@ -98,44 +129,104 @@ describe('読み込み', () => {
     await s.a.idle();
     expect(s.st().decks.A).toMatchObject({ trackId: 't1', status: 'ready', playing: false });
     expect(s.st().tracks.t1.id).toBe('t1');
-    expect(s.engines.A.calls[0]).toEqual(['load', { name: 't1' }]);
+    expect(loadNames(s.engines.A.calls)).toEqual(['unload', 'load:t1']);
     expect(s.engines.A.calls).toContainEqual(['setRate', 1, undefined]);
     expect(s.engines.A.calls).toContainEqual(['setKeylock', false]);
-    expect(s.a.parkedPosition('A')).toBe(0.3);          // grid.beats[downbeatIndex]
+    expect(s.a.parkedPosition('A')).toBe(0.3);          // タグなし → grid.beats[downbeatIndex]
     expect(s.ev()).toEqual([{ t: 0, type: 'load', deck: 'A', value: 't1' }]);
     expect(s.engines.B.calls).toEqual([]);
   });
 
-  it('読み込み中に同じデッキへ別の曲が来たら、古い方は捨てる（古い方が先に終わる場合）', async () => {
-    const gates: Record<string, (v: Track) => void> = {};
-    const s = setup({ loader: (f) => new Promise((res) => { gates[f.name] = (track) => res({ track, buffer: { name: f.name } as unknown as AudioBuffer }); }) });
+  it('順序：loading にしてから unload を待ち、終わってから loadTrack を呼ぶ。そのあと engine.load', async () => {
+    const s = setup();
+    let open!: () => void;
+    s.engines.A.ctl.unloadGate = new Promise<void>((r) => { open = r; });
+    const p = s.a.loadFile('A', file('t1'));
+    await vi.waitFor(() => expect(s.engines.A.calls).toEqual([['unload']]));
+    expect(s.st().decks.A.status).toBe('loading');
+    await Promise.resolve(); await Promise.resolve();
+    expect(s.loadTrack).not.toHaveBeenCalled();         // unload が終わるまでデコードに入らない
+    open();
+    expect(await p).toBe('loaded');
+    expect(s.loadTrack).toHaveBeenCalledTimes(1);
+    expect(s.loadTrack.mock.calls[0][1].isCurrent()).toBe(true);
+    expect(loadNames(s.engines.A.calls)).toEqual(['unload', 'load:t1']);
+  });
+
+  it('unload はそのデッキのエンジン呼び出しの順番待ちを通る（前の load が終わるまで始まらない）', async () => {
+    const s = setup();
+    let open!: () => void;
+    s.engines.A.ctl.loadGate = new Promise<void>((r) => { open = r; });
     const p1 = s.a.loadFile('A', file('old'));
+    await vi.waitFor(() => expect(loadNames(s.engines.A.calls)).toEqual(['unload', 'load:old']));
+    s.engines.A.ctl.loadGate = null;
     const p2 = s.a.loadFile('A', file('new'));
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    expect(loadNames(s.engines.A.calls)).toEqual(['unload', 'load:old']);   // 2回目の unload はまだ
+    expect(s.loadTrack).toHaveBeenCalledTimes(1);
+    open();
+    expect(await p1).toBe('stale');
+    expect(await p2).toBe('loaded');
+    expect(loadNames(s.engines.A.calls)).toEqual(['unload', 'load:old', 'unload', 'load:new']);
+    expect(s.h.cancels).toEqual(['old']);
+    expect(s.st().decks.A.trackId).toBe('new');
+  });
+
+  it('unload の待ち中に次の読み込みが来たら、古い方は loadTrack を呼ばずに終わる', async () => {
+    const s = setup();
+    let open!: () => void;
+    s.engines.A.ctl.unloadGate = new Promise<void>((r) => { open = r; });
+    const p1 = s.a.loadFile('A', file('old'));
+    await vi.waitFor(() => expect(s.engines.A.calls).toHaveLength(1));
+    s.engines.A.ctl.unloadGate = null;
+    const p2 = s.a.loadFile('A', file('new'));
+    open();
+    expect(await p1).toBe('stale');
+    expect(await p2).toBe('loaded');
+    expect(s.loadTrack.mock.calls.map((c) => c[0].name)).toEqual(['new']);
+    expect(s.st().decks.A.trackId).toBe('new');
+  });
+
+  it('読み込み中に同じデッキへ別の曲が来たら、古い方は cancel して捨てる（古い方が先に終わる場合）', async () => {
+    const gates: Record<string, (v: Track) => void> = {};
+    const s = setup({ loader: gatedLoader(gates) });
+    const p1 = s.a.loadFile('A', file('old'));
+    await vi.waitFor(() => expect(gates.old).toBeDefined());
+    const old = s.h.isCurrents.old;
+    expect(old()).toBe(true);
+    const p2 = s.a.loadFile('A', file('new'));
+    expect(old()).toBe(false);                           // loadTrack へ渡した isCurrent が false になる
+    await vi.waitFor(() => expect(gates.new).toBeDefined());
     gates.old(mkTrack('old'));
     expect(await p1).toBe('stale');
+    expect(s.h.cancels).toEqual(['old']);
     expect(s.st().decks.A.status).toBe('loading');
     gates.new(mkTrack('new'));
     expect(await p2).toBe('loaded');
     expect(s.st().decks.A.trackId).toBe('new');
     expect(s.st().tracks.old).toBeUndefined();
-    expect(s.engines.A.calls.filter(([n]) => n === 'load')).toEqual([['load', { name: 'new' }]]);
+    expect(loadNames(s.engines.A.calls)).toEqual(['unload', 'unload', 'load:new']);
     expect(s.ev().filter((e) => e.type === 'load').map((e) => e.value)).toEqual(['new']);
+    expect(s.h.cancels).toEqual(['old']);                // 新しい方は cancel しない
   });
 
-  it('新しい方が先に終わっても、遅れて来た古い方は反映しない', async () => {
+  it('新しい方が先に終わっても、遅れて来た古い方は反映せず cancel する', async () => {
     const gates: Record<string, (v: Track) => void> = {};
-    const s = setup({ loader: (f) => new Promise((res) => { gates[f.name] = (track) => res({ track, buffer: { name: f.name } as unknown as AudioBuffer }); }) });
+    const s = setup({ loader: gatedLoader(gates) });
     const p1 = s.a.loadFile('A', file('old'));
+    await vi.waitFor(() => expect(gates.old).toBeDefined());
     const p2 = s.a.loadFile('A', file('new'));
+    await vi.waitFor(() => expect(gates.new).toBeDefined());
     gates.new(mkTrack('new'));
     expect(await p2).toBe('loaded');
     gates.old(mkTrack('old'));
     expect(await p1).toBe('stale');
+    expect(s.h.cancels).toEqual(['old']);
     expect(s.st().decks.A.trackId).toBe('new');
     expect(s.engines.A.calls.filter(([n]) => n === 'load')).toHaveLength(1);
   });
 
-  it('エンジンの load 中に次の読み込みが来たら、load は1本ずつ順番に。古い方は反映しない', async () => {
+  it('エンジンの load 中に次の読み込みが来たら、load は1本ずつ順番に。古い方は反映せず cancel する', async () => {
     const s = setup();
     let open!: () => void;
     s.engines.A.ctl.loadGate = new Promise<void>((r) => { open = r; });
@@ -143,11 +234,11 @@ describe('読み込み', () => {
     await vi.waitFor(() => expect(s.engines.A.calls.filter(([n]) => n === 'load')).toHaveLength(1));
     s.engines.A.ctl.loadGate = null;
     const p2 = s.a.loadFile('A', file('new'));
-    await vi.waitFor(() => expect(s.loadTrack).toHaveBeenCalledTimes(2));
     open();
     expect(await p1).toBe('stale');
     expect(await p2).toBe('loaded');
     expect(s.engines.A.calls.filter(([n]) => n === 'load').map((c) => (c[1] as { name: string }).name)).toEqual(['old', 'new']);
+    expect(s.h.cancels).toEqual(['old']);
     expect(s.st().decks.A.trackId).toBe('new');
   });
 
@@ -155,24 +246,26 @@ describe('読み込み', () => {
     const s = setup();
     await Promise.all([s.a.loadFile('A', file('a')), s.a.loadFile('B', file('b'))]);
     expect([s.st().decks.A.trackId, s.st().decks.B.trackId]).toEqual(['a', 'b']);
+    expect(s.h.cancels).toEqual([]);
   });
 
   it('読み込み失敗：error 状態、エンジンは unload。古いものが後で失敗しても新しい方に影響しない', async () => {
-    const s = setup({ loader: async (f) => { if (f.name === 'bad') throw new Error('decode ng'); return { track: mkTrack(f.name), buffer: {} as AudioBuffer }; } });
+    const s = setup({ loader: async (f, _o, h) => { if (f.name === 'bad') throw new Error('decode ng'); return h.loaded(mkTrack(f.name)); } });
     expect(await s.a.loadFile('A', file('bad'))).toBe('error');
     expect(s.st().decks.A).toMatchObject({ status: 'error', error: 'decode ng', trackId: null });
-    expect(s.engines.A.calls).toContainEqual(['unload']);
+    expect(s.engines.A.calls.filter(([n]) => n === 'unload')).toHaveLength(2);   // 読み込みの前と、失敗のあと
     await s.a.idle();
     expect(await s.a.loadFile('A', file('ok'))).toBe('loaded');
     expect(s.st().decks.A).toMatchObject({ status: 'ready', trackId: 'ok', error: undefined });
   });
 
-  it('エンジンの load が失敗したら error', async () => {
+  it('エンジンの load が失敗したら error（cancel する）', async () => {
     const s = setup();
     s.engines.A.ctl.failLoad = true;
     expect(await s.a.loadFile('A', file('x'))).toBe('error');
     expect(s.st().decks.A.status).toBe('error');
     expect(s.onError).toHaveBeenCalled();
+    expect(s.h.cancels).toEqual(['x']);
   });
 
   it('再生中のデッキへ読み込むと、まず止める', async () => {
@@ -184,6 +277,7 @@ describe('読み込み', () => {
     expect(s.st().decks.A).toMatchObject({ playing: false, status: 'loading', trackId: null });
     await p;
     expect(s.ev().map((e) => e.type)).toEqual(['play', 'stop', 'load']);
+    expect(loadNames(s.engines.A.calls)).toEqual(['unload', 'load:y']);
   });
 
   it('速度とキーロックは新しい曲にも引き継ぐ', async () => {
@@ -196,12 +290,121 @@ describe('読み込み', () => {
     expect(s.engines.A.calls).toContainEqual(['setKeylock', true]);
   });
 
-  it('cuePositionOf：グリッド → タグの Cue 1 → 0', () => {
-    expect(cuePositionOf(mkTrack('a'))).toBe(0.3);
-    const tags = { tempo: 128, beats: null, cues: [{ name: 'Cue 1', timeMs: 1500 }], key: null, energy: null, raw: {} };
-    expect(cuePositionOf(mkTrack('b', { grid: null, tags }))).toBe(1.5);
+  it('cuePositionOf：タグの Cue 1 → グリッドの downbeat → 0', () => {
+    expect(cuePositionOf(mkTrack('a'))).toBe(0.3);       // タグなし → グリッド
+    const tags = (cues: MikCue[]) => ({ tempo: 128, beats: null, cues, key: null, energy: null, raw: {} });
+    expect(cuePositionOf(mkTrack('b', { grid: null, tags: tags([{ name: 'Cue 1', timeMs: 1500 }]) }))).toBe(1.5);
     const none: Grid = { source: 'none', bpm: 0, beats: new Float64Array(0), constant: true, downbeatIndex: 0, halvedFrom8th: false, cueOffBeat: false };
     expect(cuePositionOf(mkTrack('c', { grid: none, tags: null }))).toBe(0);
+  });
+
+  it('cuePositionOf：Cue 1 があればグリッドの拍ではなく Cue 1 の時刻（拍からずれていてもそのまま）', () => {
+    const t = mkTrack('a', { tags: { tempo: 128, beats: null, cues: [{ name: 'Cue 1', timeMs: 410 }], key: null, energy: null, raw: {} } });
+    expect(cuePositionOf(t)).toBe(0.41);                 // grid.beats[downbeatIndex] は 0.3
+  });
+
+  it('cuePositionOf：Cue 1 の名前は大文字小文字・空白・ゼロ埋めを問わず、なければ先頭のキュー', () => {
+    const cues = (c: MikCue[]) => mkTrack('a', { tags: { tempo: null, beats: null, cues: c, key: null, energy: null, raw: {} } });
+    expect(cuePositionOf(cues([{ name: 'Cue 2', timeMs: 9000 }, { name: ' cue 01 ', timeMs: 2000 }]))).toBe(2);
+    expect(cuePositionOf(cues([{ name: 'Intro', timeMs: 3000 }, { name: 'Drop', timeMs: 9000 }]))).toBe(3);
+  });
+
+  it('cuePositionOf：Cue 1 が負なら 0。Cue 1 がなくグリッドの拍が負でも 0', () => {
+    const neg = mkTrack('a', { tags: { tempo: null, beats: null, cues: [{ name: 'Cue 1', timeMs: -250 }], key: null, energy: null, raw: {} } });
+    expect(cuePositionOf(neg)).toBe(0);
+    const g = mkTrack('b').grid!;
+    const negGrid = mkTrack('b', { grid: { ...g, downbeatIndex: 0 } });          // beats[0] = -0.1
+    expect(cuePositionOf(negGrid)).toBe(0);
+  });
+
+  it('cuePositionOf：Cue 1 もグリッドもなければ 0。downbeatIndex が範囲外でも 0', () => {
+    expect(cuePositionOf(mkTrack('a', { grid: null, tags: null }))).toBe(0);
+    const g = mkTrack('b').grid!;
+    expect(cuePositionOf(mkTrack('b', { grid: { ...g, downbeatIndex: 99 } }))).toBe(0);
+    expect(cuePositionOf(mkTrack('b', { grid: { ...g, downbeatIndex: -1 } }))).toBe(0);
+  });
+
+  it('読み込みの Cue 1：待機位置は Cue 1 の時刻（グリッドではない）', async () => {
+    const s = setup({ loader: async (f, _o, h) => h.loaded(mkTrack(f.name, { tags: { tempo: null, beats: null, cues: [{ name: 'Cue 1', timeMs: 5500 }], key: null, energy: null, raw: {} } })) });
+    await s.a.loadFile('A', file('c'));
+    expect(s.a.parkedPosition('A')).toBe(5.5);
+  });
+});
+
+describe('解析の後入れ', () => {
+  it('解析を待たずに ready。status は analyzing にならず、解析が届いたら tracks[trackId].analysis が入り通知が出る', async () => {
+    const s = setup();
+    const seen: string[] = [];
+    s.store.subscribe((st) => seen.push(st.decks.A.status));
+    expect(await s.a.loadFile('A', file('t1'))).toBe('loaded');
+    expect(s.st().decks.A.status).toBe('ready');
+    expect(s.st().tracks.t1.analysis).toBeNull();
+    expect(s.a.analysisPending('A')).toBe(true);
+    expect(s.engines.A.calls.some(([n]) => n === 'load')).toBe(true);   // 解析が未解決でも音は入っている
+    s.notified.mockClear(); s.mark();
+    const an = analysisOf('t1');
+    s.h.analyses.t1.resolve(an);
+    await vi.waitFor(() => expect(s.st().tracks.t1.analysis).toBe(an));
+    expect(s.a.analysisPending('A')).toBe(false);
+    expect(s.notified).toHaveBeenCalledTimes(1);
+    expect(s.st().decks.A).toMatchObject({ status: 'ready', trackId: 't1' });
+    expect(seen).not.toContain('analyzing');
+    expect(s.ev()).toEqual([]);                          // 解析はイベントにならない
+  });
+
+  it('次の読み込みが始まると前の曲の解析は cancel され、あとで届いた結果は捨てる', async () => {
+    const s = setup();
+    await s.a.loadFile('A', file('old'));
+    const p = s.a.loadFile('A', file('new'));
+    expect(s.h.cancels).toEqual(['old']);
+    expect(s.a.analysisPending('A')).toBe(false);
+    await p;
+    s.h.analyses.old.resolve(analysisOf('old'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.st().tracks.old.analysis).toBeNull();
+    expect(s.st().tracks.new.analysis).toBeNull();
+    expect(s.a.analysisPending('A')).toBe(true);         // 新しい曲の解析はまだ
+    s.h.analyses.new.resolve(analysisOf('new'));
+    await vi.waitFor(() => expect(s.st().tracks.new.analysis?.analyzer).toBe('new'));
+    expect(s.st().tracks.old.analysis).toBeNull();
+  });
+
+  it('同じファイルを読み直しても、前の世代の結果は捨てる（trackId が同じでも）', async () => {
+    const s = setup();
+    await s.a.loadFile('A', file('same'));
+    const first = s.h.analyses.same;
+    await s.a.loadFile('A', file('same'));
+    const second = s.h.analyses.same;
+    expect(second).not.toBe(first);
+    first.resolve(analysisOf('first'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.st().tracks.same.analysis).toBeNull();
+    second.resolve(analysisOf('second'));
+    await vi.waitFor(() => expect(s.st().tracks.same.analysis?.analyzer).toBe('second'));
+  });
+
+  it('解析が null（中止）や失敗なら analysis は null のまま。pending は戻り、失敗は onError', async () => {
+    const s = setup();
+    await s.a.loadFile('A', file('n'));
+    s.notified.mockClear();
+    s.h.analyses.n.resolve(null);
+    await vi.waitFor(() => expect(s.a.analysisPending('A')).toBe(false));
+    expect(s.st().tracks.n.analysis).toBeNull();
+    expect(s.notified).toHaveBeenCalledTimes(1);          // 画面が「解析中」から戻れるよう通知する
+    await s.a.loadFile('B', file('r'));
+    s.h.analyses.r.reject(new Error('worker ng'));
+    await vi.waitFor(() => expect(s.a.analysisPending('B')).toBe(false));
+    expect(s.onError).toHaveBeenCalledWith(expect.any(Error), 'analysis B');
+    expect(s.st().decks.B.status).toBe('ready');
+  });
+
+  it('デッキごとに独立。B の読み込みは A の解析を止めない', async () => {
+    const s = setup();
+    await s.a.loadFile('A', file('a')); await s.a.loadFile('B', file('b'));
+    expect(s.h.cancels).toEqual([]);
+    s.h.analyses.a.resolve(analysisOf('a'));
+    await vi.waitFor(() => expect(s.st().tracks.a.analysis?.analyzer).toBe('a'));
+    expect(s.a.analysisPending('B')).toBe(true);
   });
 });
 
@@ -249,6 +452,117 @@ describe('再生・停止・CUE', () => {
     await s.a.idle();
     expect(s.st().decks.A.playing).toBe(false);
     expect(s.onError).toHaveBeenCalled();
+  });
+
+  it('play(d, fromSec, atCtx)：その位置・時刻で start し、待機位置・playing・play イベントを一緒に更新', async () => {
+    const s = setup(); await loaded(s);
+    s.at(2);
+    s.a.play('A', 12.5, 11.25);
+    expect(names(s.engines.A.calls)).toEqual([['start', 12.5, 11.25]]);
+    expect(s.st().decks.A.playing).toBe(true);
+    expect(s.a.parkedPosition('A')).toBe(12.5);
+    expect(s.ev()).toEqual([{ t: 2, type: 'play', deck: 'A', value: 12.5 }]);
+    expect(s.notified).toHaveBeenCalledTimes(1);
+  });
+
+  it('play(d)：fromSec 省略は待機位置、atCtx 省略は undefined のまま渡す。fromSec だけでも at は undefined', async () => {
+    const s = setup(); await loaded(s);
+    s.a.play('A');
+    expect(names(s.engines.A.calls)).toEqual([['start', 0.3, undefined]]);
+    s.a.setPlaying('A', false); s.engines.A.calls.length = 0;
+    s.a.play('A', 7);
+    expect(names(s.engines.A.calls)).toEqual([['start', 7, undefined]]);
+  });
+
+  it('play：atCtx だけ指定（fromSec は undefined）なら待機位置から、その時刻で', async () => {
+    const s = setup(); await loaded(s);
+    s.a.play('A', undefined, 20.5);
+    expect(names(s.engines.A.calls)).toEqual([['start', 0.3, 20.5]]);
+  });
+
+  it('play：停止すると位置が待機位置になり、setPlaying(true) はそこから（play と同じ経路）', async () => {
+    const s = setup(); await loaded(s);
+    s.a.play('A', 30);
+    s.engines.A.ctl.pos = 33; s.a.setPlaying('A', false);
+    s.engines.A.calls.length = 0;
+    s.a.setPlaying('A', true);
+    expect(names(s.engines.A.calls)).toEqual([['start', 33, undefined]]);
+  });
+
+  it('play：再生中は fromSec なしなら何もしない。fromSec ありなら飛んで再生を続ける（play イベントを記録）', async () => {
+    const s = setup(); await loaded(s);
+    s.a.play('A', 1);
+    s.engines.A.calls.length = 0; s.mark(); s.notified.mockClear();
+    s.a.play('A');
+    expect(s.engines.A.calls).toEqual([]);
+    expect(s.notified).not.toHaveBeenCalled();
+    s.a.play('A', 60, 15);
+    expect(names(s.engines.A.calls)).toEqual([['start', 60, 15]]);
+    expect(s.ev()).toEqual([{ t: 0, type: 'play', deck: 'A', value: 60 }]);
+    expect(s.st().decks.A.playing).toBe(true);
+  });
+
+  it('play：曲がない・読み込み中は何もしない。負の位置は 0、数でない位置は待機位置', async () => {
+    const s = setup();
+    s.a.play('A', 5);
+    expect(s.engines.A.calls).toEqual([]);
+    await loaded(s);
+    s.a.play('A', -3);
+    expect(names(s.engines.A.calls)).toEqual([['start', 0, undefined]]);
+    s.a.setPlaying('A', false); s.engines.A.calls.length = 0;
+    s.a.play('A', NaN);
+    expect(names(s.engines.A.calls)).toEqual([['start', 0, undefined]]);   // 停止位置（pos=null → 待機位置 0）
+  });
+
+  it('play：start が失敗したら playing を戻す。再生中の飛びが失敗しても再生中のまま', async () => {
+    const s = setup(); await loaded(s);
+    s.engines.A.ctl.failStart = true;
+    s.a.play('A', 4, 9);
+    await s.a.idle();
+    expect(s.st().decks.A.playing).toBe(false);
+    s.engines.A.ctl.failStart = false;
+    s.a.play('A', 4);
+    s.engines.A.ctl.failStart = true;
+    s.a.play('A', 8);
+    await s.a.idle();
+    expect(s.st().decks.A.playing).toBe(true);
+  });
+
+  it('曲の終わり：位置が長さ以上なら止める（stop イベントは長さ、待機位置は Cue 1、エンジンへ stop）', async () => {
+    const s = setup(); await loaded(s);
+    s.a.play('A', 100);
+    s.engines.A.calls.length = 0; s.mark(); s.at(9); s.setAudioNow(50);
+    expect(s.a.endIfFinished('A', 299.9)).toBe(false);
+    expect(s.st().decks.A.playing).toBe(true);
+    expect(s.a.endIfFinished('A', 300.02)).toBe(true);
+    expect(s.st().decks.A.playing).toBe(false);
+    expect(s.engines.A.calls).toEqual([['stop', 50]]);
+    expect(s.ev()).toEqual([{ t: 9, type: 'stop', deck: 'A', value: 300 }]);
+    expect(s.a.parkedPosition('A')).toBe(0.3);
+    expect(s.a.endIfFinished('A', 301)).toBe(false);     // rAF から毎フレーム呼ばれても2回止めない
+    expect(s.ev()).toHaveLength(1);
+  });
+
+  it('曲の終わり：ちょうど長さでも止める。停止中・曲なし・数でない位置は何もしない。ナッジ中なら終えてから止める', async () => {
+    const s = setup();
+    expect(s.a.endIfFinished('A', 999)).toBe(false);
+    await loaded(s);
+    expect(s.a.endIfFinished('A', 999)).toBe(false);     // 停止中
+    s.a.play('A', 10);
+    expect(s.a.endIfFinished('A', NaN)).toBe(false);
+    s.a.nudgeStart('A', 1); s.mark();
+    expect(s.a.endIfFinished('A', 300)).toBe(true);
+    expect(s.ev().map((e) => [e.type, e.value])).toEqual([['nudge', 0], ['stop', 300]]);
+    expect(s.st().decks.B.playing).toBe(false);
+  });
+
+  it('曲の終わりのあと、再生すると Cue 1 から', async () => {
+    const s = setup(); await loaded(s);
+    s.a.play('A', 290);
+    s.a.endIfFinished('A', 301);
+    s.engines.A.calls.length = 0;
+    s.a.togglePlaying('A');
+    expect(names(s.engines.A.calls)).toEqual([['start', 0.3, undefined]]);
   });
 
   it('CUE（停止中）：Cue 1 で待機。エンジンは呼ばない。cue イベント', async () => {

@@ -157,6 +157,20 @@ export interface DebugApi {
 - ずれ判定の「合っている」の閾値は ±25ms（`docs/specs/drift.md`）。
 - I-1 の完了報告では、E2E が「0 skipped」で通ったことを示す。
 
+### 1.4 I-1 で守ること（各レビューの指摘をまとめたもの）
+
+- 時間の軸は2つある。音の予約と `DeckEngine` の位置は `AudioContext.currentTime`、画面の描画とずれの計算は `clock.outputNow()`（`getOutputTimestamp` から求めた「いま耳に届いている時刻」）。描画で currentTime を使わない。
+- 小節の線は `viewBarLines(g, from, to)`、表示の番号は `barLabel`（内部0始まり＋1）。
+- 拍の配列は、波形の帯・解析 Worker・ずれの計算のどこでも `Grid.beats`（8分の一覧を間引いた後）を渡す。
+- ピッチのスライダーは％表示、内部は rate。`beatMs` は実時間の1拍の長さ（`beatLengthAt(g, pos) / rate`）。
+- ずれのメーターが出せないときは `noneReason`（グリッドなし、片方が止まっている など）を渡す。
+- rAF ごとに `endIfFinished` を呼び、曲の終わりで止める。
+- ユーザーの操作（クリック、キー、ドロップ）の中で `clock.resume()` を await してから音を出す。
+- 再生中のデッキには読み込ませない（止めてから。読み込む前に `unload()` を await）。
+- 一時停止からの再開は `heldPositionAt` の位置から。
+- E-0 の skip を外し、`npm run test:e2e` が「0 skipped」で通ることを完了報告に書く。
+- 1440×900 で2デッキの波形を描いたときの rAF の間隔（平均・最大）と1フレームの描画時間を記録する。A＋B の波形の描画は中央値 約7ms と8msの目安に近いので、超えたら報告する。
+
 公開関数（F0 で形だけ置き、中身は `throw new Error('todo')`）：
 
 - `track/mp4.ts`：`parseM4a(bytes: Uint8Array): M4aInfo`

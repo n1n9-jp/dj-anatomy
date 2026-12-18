@@ -13,6 +13,7 @@
   - (a) 15秒区間ではなく16拍区間。
   - (b) 拍の ±80ms 以内の山ではなく、区間ごとの位相の軌跡で判定する（そのままでは +120ms のずれを `off` にできない）。
   - (c) 最大の0.85倍以上の候補が複数あれば、低域フラックスが一番強い候補に絞ってから、前の区間に一番近いものを選ぶ（裏拍のハイハットを拾わないため）。
+  - (c') 広帯域で弱いキックの扱い（W-2c で追加、2026年12月18日）：(c) の候補（0.85倍以上）のどれからも0.25拍以上離れ、広帯域で最大の0.1倍以上あり、近く（±1/8拍）の低域フラックスが (c) の候補のどれの近くの低域よりも2倍以上強い山があれば、候補をそれらに置き換える（そのあと (c) と同じく低域で絞る）。低い正弦波だけのキック（クリックなし）は広帯域のフラックスが小さく、白色雑音に近い裏拍のハイハットの約1/3にしかならない。(c) は0.85倍以上の候補の中でしか低域を比べないので、ハイハットだけが候補になり、グリッドが正しい曲が全区間「半拍（124BPM で約+244ms）の off」になっていた（`app/test/browser/analysis-worker.test.mjs` の5分の合成曲）【実行】。低域の立ち上がりは広帯域より遅れて出る（deep で10〜30ms）ため、この比較だけは ±10ms ではなく ±1/8拍で見る。±10ms・離れの条件なしで試すと、deep でキックの低域の尾（+11〜+30ms）や裏の −0.4拍の山が候補に入った【実行】。参照6曲では (c') は一度も働かず、結果は変わらない【実行】。
   - (d) 絞ったあとも、選んだ山から0.25拍以上離れた候補が0.85倍以上あれば `unknown`。
   - (e) 区間の幅はブートストラップではなく `CI = 1.57·IQR/√n`（乱数を使わない）。
   - (f) 下の閾値。
@@ -23,11 +24,12 @@
 
 ```ts
 const P = { NFFT: 1024, HOP: 64, LOW_HZ: 200, WIN_BEATS: 16, MIN_BEATS: 8,
-  CAND: 0.8, AMBIG: 0.85, AMBIG_SEP: 0.25, CONTRAST_MIN: 1.4, CONTRAST_OFF: 2.0,
+  CAND: 0.8, AMBIG: 0.85, AMBIG_SEP: 0.25, LOW_CAND: 0.1, LOW_DOM: 2, LOW_DOM_HALF: 0.125, CONTRAST_MIN: 1.4, CONTRAST_OFF: 2.0,
   PEAK_HALF: 0.060, LOW_PEAK_HALF: 0.010, CI_MAX: 5, CI_OFF_MAX: 10, OK_MS: 25,
   BIAS_FLUX_MS: -4.7735 };
 ```
 
+- LOW_CAND・LOW_DOM・LOW_DOM_HALF は規則 (c')。LOW_DOM_HALF は拍の長さに対する割合。LOW_CAND は 0.2 だと、ハイハットを2倍（0.3）にした合成曲でキックが0.2倍を割って半拍の off に戻ったので 0.1 にした【実行】。
 - HOP は 64 のまま（128 にすると参照と1区間ずれた）【実行】。
 - 補正値 BIAS は `spikes/tags` の較正（kick）の値。48kHz でのずれは +0.4ms で、閾値25msには効かない【実行】。
 
@@ -68,7 +70,12 @@ windowStat(D, beats, [k0,k1]):
   if (!pk.length || mean <= 0) → null
   mx = max prof[pk]; good = pk のうち prof >= CAND*mx
   lowProf = 同じ方法で low を平均; lowAt[g] = lowProf の g±floor(LOW_PEAK_HALF*FR) の最大
-  strong = good のうち prof >= AMBIG*mx;  2つ以上なら lowAt >= AMBIG*max(lowAt) のものに絞る
+  strong = good のうち prof >= AMBIG*mx
+  // (c') lowNear(g) = lowProf の g±max(floor(LOW_PEAK_HALF*FR), floor(LOW_DOM_HALF*I*FR)) の最大（輪状）
+  lr = max(0, strong の lowNear); extra = pk のうち LOW_CAND*mx <= prof < AMBIG*mx、strong のどれからも輪状に AMBIG_SEP*I 以上離れ、
+       lowNear >= LOW_DOM*lr かつ lowNear > 0 のもの
+  extra があれば strong = extra（lowAt も extra について ±LOW_PEAK_HALF で求める）
+  strong が2つ以上なら lowAt >= AMBIG*max(lowAt) のものに絞る
   return {I, bb, prof, tau: g => -0.5I + g/FR, strong, mx, contrast: mx/(mean+1e-12), lowAt}
 
 trackPhase(W):
@@ -105,13 +112,15 @@ classify:
 | deep | 8／0／3 | ok は −5.0〜−2.4ms |
 | tokyo | 25／0／7 | ok は −16.4〜+11.6ms。0–16拍は −47.1ms だが際立ち1.52・CI 10.1 で unknown |
 | The Family | 20／21／3 | 0–320拍は ok、320–656拍は off（−28.3 → −554.5ms） |
-| Touch Me | 0／1／17 | 192–208拍で off（−153.4ms） |
+| Touch Me | 0／1／17 | 96–112拍で off（−42.3ms）（W-2c で ref.json・final.txt に合わせて直した。以前の記載は 192–208拍 −153.4ms） |
 | The Love We Make | 2／11／54 | |
 | I love U in Me | 10／0／37 | |
 
 JS の試作（`drift_ref/drift.mjs`）は、6曲の全区間で状態の不一致0、中央値の差0.000msだった【実行】。
 
 許す差：状態は全区間で一致。ただし閾値の近く（\|中央値\| が 25±1ms、CI が 5±0.5 または 10±0.5、際立ちが 1.4±0.05 または 2.0±0.05）の区間は除いてよい。`offsetMs` と CI の差は ≤ 0.5ms。
+
+合成曲（裏拍のハイハットが強い、W-2c）：124BPM、低い正弦波だけのキック＋白色雑音の裏拍ハイハット（広帯域でキックの約3倍）＋パッド。ずらさなければ全区間 ok（約0ms、TS と ref.py で同じ値）、64拍目以降を +120ms 遅らせれば後半 off（約+120ms）【実行】。
 
 合成曲（後半 +120ms）：44.1k・48k とも、前半 ok（約0ms）、後半 off（+119.8〜+120.4ms）。ずれの切り替えは16拍の境目に置くこと。区間の途中で切り替わると、その区間はどの判定にもなりうる。
 

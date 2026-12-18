@@ -7,7 +7,7 @@ import analyze as A
 from onset import onset_in_window
 from scipy import signal
 FR = A.FR; BIAS = A.BIAS_FLUX
-P = dict(W=16, CONTRAST_MIN=1.4, CAND=0.8, AMBIG=0.85, AMBIG_SEP=0.25, CI_MAX=float(os.environ.get('CI_MAX', 5.0)), OK_MS=float(os.environ.get('OK_MS',25)), MIN_BEATS=8, CI_OFF_MAX=10.0, CONTRAST_OFF=2.0, CI='notch')
+P = dict(W=16, CONTRAST_MIN=1.4, CAND=0.8, AMBIG=0.85, AMBIG_SEP=0.25, LOW_CAND=0.1, LOW_DOM=2.0, LOW_DOM_HALF=0.125, CI_MAX=float(os.environ.get('CI_MAX', 5.0)), OK_MS=float(os.environ.get('OK_MS',25)), MIN_BEATS=8, CI_OFF_MAX=10.0, CONTRAST_OFF=2.0, CI='notch')
 
 def circ_peaks(prof):
     n = len(prof); out = []
@@ -61,6 +61,17 @@ def run(x, beats, sr, down=0, ft=None, fl=None, P=P):
             k = max(1, int(0.010*FR))
             d['low'] = {int(g): float(max(lp[(g+j) % len(lp)] for j in range(-k, k+1))) for g in good}
             sg = [g for g in good if prof[g] >= P['AMBIG']*mx]
+            # (c') 広帯域では弱い（最大の LOW_CAND 倍以上 AMBIG 倍未満）が、sg のどれからも AMBIG_SEP 拍以上離れ、
+            # 近く（±LOW_DOM_HALF 拍）の低域が sg のどれよりも LOW_DOM 倍以上強い山があれば、sg をそれらに置き換える
+            hw = max(k, int(P['LOW_DOM_HALF']*I*FR)); Lp = len(lp)
+            lowmax = lambda g, h: float(max(lp[(g+j) % Lp] for j in range(-h, h+1)))
+            lr = max([0.0] + [lowmax(g, hw) for g in sg])
+            def far(g):
+                return all(min(abs(g-h)/FR, I-abs(g-h)/FR) >= P['AMBIG_SEP']*I for h in sg)
+            extra = [int(g) for g in pk if P['LOW_CAND']*mx <= prof[g] < P['AMBIG']*mx and far(g) and lowmax(g, hw) >= P['LOW_DOM']*lr and lowmax(g, hw) > 0]
+            if extra:
+                for g in extra: d['low'][g] = lowmax(g, k)
+                sg = extra
             if len(sg) > 1:
                 lm = max(d['low'][g] for g in sg)
                 d['strong'] = [g for g in sg if d['low'][g] >= P['AMBIG']*lm]

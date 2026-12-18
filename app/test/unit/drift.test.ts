@@ -44,6 +44,37 @@ function synth(sr: number, opt: { bpm?: number; sec?: number; first?: number; sh
   return { channels: [L, R], beats: Float64Array.from(beats) };
 }
 
+/** test/browser/analysis-worker.test.mjs の makeSong と同じ作りの曲：124BPM、低い正弦波だけのキック（120→50Hz、
+ *  クリックなし）＋白色雑音の裏拍ハイハット（40ms、高域に寄せない）＋パッド。キックは広帯域のフラックスが小さく、
+ *  ハイハットの 1/3 ほどにしかならない。shiftFromBeat 以降の拍の音だけ shiftSec 遅らせる */
+function synthSineKick(sr: number, opt: { sec?: number; hat?: number; shiftFromBeat?: number; shiftSec?: number } = {}): Synth {
+  const sec = opt.sec ?? 60, I = 60 / 124, first = 0.12, n = Math.round(sec * sr), hat = opt.hat ?? 0.15;
+  const L = new Float32Array(n), R = new Float32Array(n);
+  const pad = [220, 277.2, 329.6, 1200];
+  for (let i = 0; i < n; i++) {
+    let p = 0; for (const f of pad) p += Math.sin(2 * Math.PI * f * i / sr);
+    L[i] = 0.05 * p; R[i] = 0.045 * p;
+  }
+  const noise = rng(4242);
+  const beats: number[] = [];
+  for (let k = 0; first + k * I < sec - 0.5; k++) beats.push(first + k * I);
+  beats.forEach((b, k) => {
+    const sh = opt.shiftFromBeat !== undefined && k >= opt.shiftFromBeat ? (opt.shiftSec ?? 0) : 0;
+    const i0 = Math.round((b + sh) * sr);
+    for (let j = 0; j < Math.round(0.3 * sr) && i0 + j < n; j++) {
+      const u = j / sr;
+      const v = 0.6 * Math.sin(2 * Math.PI * (50 * u + 70 * 0.06 * (1 - Math.exp(-u / 0.06)))) * Math.exp(-u / 0.1);
+      L[i0 + j] += v; R[i0 + j] += v;
+    }
+    const h0 = Math.round((b + sh + I / 2) * sr);
+    for (let j = 0; j < Math.round(0.04 * sr) && h0 + j < n; j++) {
+      const e = Math.exp(-j / sr / 0.012);
+      L[h0 + j] += hat * noise() * e; R[h0 + j] += hat * noise() * e;
+    }
+  });
+  return { channels: [L, R], beats: Float64Array.from(beats) };
+}
+
 describe('analyzeDrift：合成曲', () => {
   for (const sr of [44100, 48000]) {
     it(`${sr}Hz：30秒（64拍目）以降を +120ms 遅らせると、前半 ok・後半 off`, () => {
@@ -70,6 +101,28 @@ describe('analyzeDrift：合成曲', () => {
       if (seg.toBeat - seg.fromBeat < 16) continue;
       if (seg.toBeat <= 64) expect(seg).toMatchObject({ status: 'ok' });
       else { expect(seg.status).toBe('off'); expect(Math.abs(seg.offsetMs! - 120)).toBeLessThanOrEqual(10); }
+    }
+  });
+
+  for (const hat of [0.15, 0.3]) {
+    it(`低い正弦波だけのキック＋広帯域で3倍以上強い裏拍のハイハット（hat ${hat}）でも、半拍ずれの off にしない（規則 c'）`, () => {
+      // 以前は広帯域で一番強いハイハットだけが候補になり、全区間が約 +244ms（半拍）の off になっていた
+      const s = synthSineKick(48000, { hat });
+      const r = analyzeDriftDetail(s.channels, 48000, s.beats, 0)!;
+      for (const seg of r) {
+        if (seg.toBeat - seg.fromBeat < 16) continue;
+        expect(seg.status, `${seg.fromBeat}`).toBe('ok'); expect(Math.abs(seg.offsetMs!), `${seg.fromBeat}`).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+
+  it("同じ曲で64拍目以降を +120ms 遅らせると、前半 ok・後半 off（規則 c' のあとも本当のずれは見つける）", () => {
+    const s = synthSineKick(44100, { hat: 0.15, shiftFromBeat: 64, shiftSec: 0.12 });
+    const r = analyzeDrift(s.channels, 44100, s.beats, 0)!;
+    for (const seg of r) {
+      if (seg.toBeat - seg.fromBeat < 16) continue;
+      if (seg.toBeat <= 64) { expect(seg.status, `${seg.fromBeat}`).toBe('ok'); expect(Math.abs(seg.offsetMs!)).toBeLessThanOrEqual(2); }
+      else { expect(seg.status, `${seg.fromBeat}`).toBe('off'); expect(Math.abs(seg.offsetMs! - 120)).toBeLessThanOrEqual(10); }
     }
   });
 

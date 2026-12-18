@@ -8,3 +8,6 @@ dist/
 *.mp3
 *.f32
 spikes/*/results/run.log
+
+# 聴き比べページ（単一HTML）の成果物はコミットする
+!spikes/listen/dist/

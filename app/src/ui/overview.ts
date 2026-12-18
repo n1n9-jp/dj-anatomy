@@ -450,7 +450,7 @@ const STYLE_ID = 'dj-overview-style';
 const CSS = `
 .dj-overview{position:relative;width:100%;height:${GEOM.H}px;overflow:hidden;user-select:none;-webkit-user-select:none;color:var(--ink,${OVERVIEW_FALLBACK.ink});font-family:var(--font-sans,system-ui,sans-serif)}
 .dj-overview>svg{display:block;position:absolute;left:0;top:0;touch-action:none;outline:none}
-.dj-overview__head{position:absolute;left:${GEOM.PAD}px;top:2px;height:20px;display:flex;align-items:center;gap:10px;font:11px var(--font-mono,ui-monospace,monospace);color:var(--ink-soft,${OVERVIEW_FALLBACK.inkSoft})}
+.dj-overview__head{position:absolute;left:${GEOM.PAD}px;top:1px;height:20px;display:flex;align-items:center;gap:10px;font:11px var(--font-mono,ui-monospace,monospace);color:var(--ink-soft,${OVERVIEW_FALLBACK.inkSoft})}
 .dj-overview__head b{font:600 11px var(--font-mono,ui-monospace,monospace);color:var(--ink,${OVERVIEW_FALLBACK.ink});letter-spacing:.04em}
 .dj-overview__follow{display:inline-flex;align-items:center;gap:5px}
 .dj-overview__btn{height:20px;padding:0 10px;border:1px solid var(--ink,${OVERVIEW_FALLBACK.ink});border-radius:3px;background:var(--ink,${OVERVIEW_FALLBACK.ink});color:var(--paper,${OVERVIEW_FALLBACK.paper});font:600 11px var(--font-sans,system-ui,sans-serif);cursor:pointer}
@@ -616,7 +616,7 @@ export function mountOverview(el: HTMLElement, callbacks: OverviewCallbacks): Ui
     const f = view ? computeLayout({ plays: props.plays, nowSec: props.nowSec, view }, layout.width).frame : null;
     if (!f) { setAttr(gFrame, 'display', 'none'); return; }
     setAttr(gFrame, 'display', 'inline');
-    const y0 = LANE.top - 3, h = LANE.bottom - y0 + 1;
+    const y0 = LANE.top, h = LANE.bottom - y0 + 1;     // 枠の上端は見出し行（ラベル・追従の表示）の下から。見出しに重ねない
     setAttr(frameFill, 'x', r1(f.x0)); setAttr(frameFill, 'y', y0); setAttr(frameFill, 'width', r1(f.x1 - f.x0)); setAttr(frameFill, 'height', h);
     const hw = f.x1 - f.x0;
     setAttr(frameHandle, 'x', r1(f.x0)); setAttr(frameHandle, 'y', LANE.bottom - 6); setAttr(frameHandle, 'width', r1(hw));

@@ -1,0 +1,13 @@
+{
+  "name": "dj-anatomy-spike-eq",
+  "private": true,
+  "type": "module",
+  "description": "dj-anatomy 技術検証 E3: 3バンドEQ（EQ型／アイソレーター型）",
+  "scripts": {
+    "measure": "node measure.mjs",
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

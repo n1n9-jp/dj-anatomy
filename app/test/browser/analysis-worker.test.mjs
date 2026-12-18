@@ -153,7 +153,8 @@ export const tests = {
       const r = await page.evaluate(() => window.__w1.run());
       r.load = Math.max(load0, os.loadavg()[0]); r.hangMs = HANG_MS * Math.max(1, r.load / os.cpus().length);
       rows.push(r);
-      console.log(`    ${i + 1}回目：${r.ms.toFixed(0)}ms、rAF 間隔 最大 ${r.maxGap?.toFixed(1)}ms／平均 ${r.meanGap?.toFixed(1)}ms（${r.frames}フレーム）、progress ${r.progress.length}通、loadavg(1分) ${load0.toFixed(2)}→${os.loadavg()[0].toFixed(2)}`);
+      const dc = { ok: 0, off: 0, unknown: 0 }; for (const d of r.drift ?? []) dc[d.status]++;
+      console.log(`    ${i + 1}回目：drift ok ${dc.ok}／off ${dc.off}／unknown ${dc.unknown}、${r.ms.toFixed(0)}ms、rAF 間隔 最大 ${r.maxGap?.toFixed(1)}ms／平均 ${r.meanGap?.toFixed(1)}ms（${r.frames}フレーム）、progress ${r.progress.length}通、loadavg(1分) ${load0.toFixed(2)}→${os.loadavg()[0].toFixed(2)}`);
     }
     for (const r of rows) {
       assert.equal(r.type, 'result', r.message);
@@ -165,10 +166,14 @@ export const tests = {
       assert.equal(r.trackId, 't');
       assert.match(r.analyzer, /^.+\/\d+$/);
       assert.ok(Number(r.analyzer.split('/').pop()) >= 2, `analyzer の版 ${r.analyzer}`);
-      // ずれ判定が結線されている：16拍ごとの配列。判定の中身はここでは問わない（この曲は裏拍のハイハットが強く、
-      // ずれ判定は半拍（約244ms）の off を返す。キックだけの曲での ok／off は fx-drift のテストで確かめる）
+      // ずれ判定が結線されている：16拍ごとの配列。この曲はグリッドが正しいので off の区間はない。
+      // 裏拍のハイハット（白色雑音）が広帯域ではキック（低い正弦波だけ）の約3倍強いが、低域の強いキックを拍に取る
+      // （drift.md の規則 c'。以前は全区間が半拍＝約+244ms の off になっていた）
       assert.ok(Array.isArray(r.drift) && r.drift.length >= Math.floor(info.beats / 16), `drift ${r.drift?.length} 区間`);
       assert.ok(r.drift.every((d) => ['ok', 'off', 'unknown'].includes(d.status) && d.toBeat > d.fromBeat), 'drift の区間の形');
+      const offs = r.drift.filter((d) => d.status === 'off');
+      assert.deepEqual(offs, [], `off の区間がある：${offs.map((d) => `${d.fromBeat}-${d.toBeat}:${d.offsetMs?.toFixed(1)}`).join(' ')}`);
+      assert.ok(r.drift.filter((d) => d.status === 'ok').length >= r.drift.length - 2, `ok ${r.drift.filter((d) => d.status === 'ok').length}／${r.drift.length} 区間`);
       assert.equal(r.pps, 100);
       assert.deepEqual(r.wfLen, [30000, 30000, 30000]);
       assert.ok(r.progress.length >= 15 && r.progress.every((v, k) => k === 0 || v > r.progress[k - 1]) && r.progress.at(-1) < 1, `progress ${r.progress.length}通`);

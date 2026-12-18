@@ -6,7 +6,7 @@ import type { DriftSegment } from '../types';
 
 export const DRIFT_PARAMS = {
   NFFT: 1024, HOP: 64, LOW_HZ: 200, WIN_BEATS: 16, MIN_BEATS: 8,
-  CAND: 0.8, AMBIG: 0.85, AMBIG_SEP: 0.25, CONTRAST_MIN: 1.4, CONTRAST_OFF: 2.0,
+  CAND: 0.8, AMBIG: 0.85, AMBIG_SEP: 0.25, LOW_CAND: 0.1, LOW_DOM: 2, LOW_DOM_HALF: 0.125, CONTRAST_MIN: 1.4, CONTRAST_OFF: 2.0,
   PEAK_HALF: 0.060, LOW_PEAK_HALF: 0.010, CI_MAX: 5, CI_OFF_MAX: 10, OK_MS: 25,
   BIAS_FLUX_MS: -4.7735,
 } as const;
@@ -196,16 +196,31 @@ function windowStat(D: Flux, beats: Float64Array, k0: number, k1: number): WinSt
   mean /= L;
   if (!pk.length || !(mean > 0)) return null;
   let mx = -Infinity; for (const g of pk) mx = Math.max(mx, prof[g]!);
-  const good = pk.filter(g => prof[g]! >= P.CAND * mx);
   const lp = profile(D, D.low, bb, lo, 0.5 * I);
   const kk = Math.max(1, Math.floor(P.LOW_PEAK_HALF * FR));
-  const lowAt = new Map<number, number>();
-  for (const g of good) {
+  const lowMax = (g: number, h: number) => {
     let m = -Infinity;
-    for (let j = -kk; j <= kk; j++) m = Math.max(m, lp[(((g + j) % L) + L) % L]!);
-    lowAt.set(g, m);
+    for (let j = -h; j <= h; j++) m = Math.max(m, lp[(((g + j) % L) + L) % L]!);
+    return m;
+  };
+  const lowAt = new Map<number, number>();
+  for (const g of pk) if (prof[g]! >= P.CAND * mx) lowAt.set(g, lowMax(g, kk));
+  let strong = pk.filter(g => prof[g]! >= P.AMBIG * mx);
+  // (c') 裏拍のハイハットが広帯域で一番強く、低域のキックが広帯域では弱い（AMBIG 未満）とき。
+  // strong のどれからも AMBIG_SEP 拍以上離れ、広帯域で最大の LOW_CAND 倍以上あり、近く（±LOW_DOM_HALF 拍）の低域が
+  // strong のどれの近くの低域よりも LOW_DOM 倍以上強い山があれば、strong をそれらに置き換える。
+  // 低い正弦波だけのキックは広帯域のフラックスが小さく、白色雑音に近いハイハットの 1/3 ほどにしかならない。
+  // 低域の立ち上がりは広帯域より遅れて出る（deep で 10〜30ms）ので、ここでの低域は ±10ms より広く見る。
+  {
+    const hw = Math.max(kk, Math.floor(P.LOW_DOM_HALF * I * FR));
+    let lr = 0; for (const g of strong) lr = Math.max(lr, lowMax(g, hw));
+    const far = (g: number) => strong.every(h => { const d = Math.abs(g - h) / FR; return Math.min(d, I - d) >= P.AMBIG_SEP * I; });
+    const extra = pk.filter(g => prof[g]! >= P.LOW_CAND * mx && prof[g]! < P.AMBIG * mx && far(g) && lowMax(g, hw) >= P.LOW_DOM * lr && lowMax(g, hw) > 0);
+    if (extra.length) {
+      for (const g of extra) lowAt.set(g, lowMax(g, kk));
+      strong = extra;
+    }
   }
-  let strong = good.filter(g => prof[g]! >= P.AMBIG * mx);
   if (strong.length > 1) {
     let lm = -Infinity; for (const g of strong) lm = Math.max(lm, lowAt.get(g)!);
     strong = strong.filter(g => lowAt.get(g)! >= P.AMBIG * lm);

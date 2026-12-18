@@ -1,6 +1,6 @@
 // W-2 の擬似コードをそのまま JS にしたもの（検証用、一時ファイル）
 export const P = { NFFT: 1024, HOP: 64, LOW_HZ: 200, WIN_BEATS: 16, MIN_BEATS: 8,
-  CAND: 0.8, AMBIG: 0.85, AMBIG_SEP: 0.25, CONTRAST_MIN: 1.4, CONTRAST_OFF: 2.0,
+  CAND: 0.8, AMBIG: 0.85, AMBIG_SEP: 0.25, LOW_CAND: 0.1, LOW_DOM: 2, LOW_DOM_HALF: 0.125, CONTRAST_MIN: 1.4, CONTRAST_OFF: 2.0,
   PEAK_HALF: 0.060, LOW_PEAK_HALF: 0.010, CI_MAX: 5, CI_OFF_MAX: 10, OK_MS: 25, BIAS_FLUX_MS_44K: -4.7735 };
 
 function makeFFT(n) {
@@ -96,6 +96,13 @@ export function drift(channels, sr, beats, downbeatIndex = 0) {
     const lp = profile(D, D.low, bb, -0.5 * I, 0.5 * I).prof; const kk = Math.max(1, Math.floor(P.LOW_PEAK_HALF * FR));
     const low = new Map(good.map(g => { let m = -Infinity; for (let j = -kk; j <= kk; j++) m = Math.max(m, lp[(g + j + L) % L]); return [g, m]; }));
     let strong = good.filter(g => prof[g] >= P.AMBIG * mx);
+    { // (c') 広帯域では弱いが、離れた位置で低域が strong の LOW_DOM 倍以上の山（低い正弦波だけのキック）に置き換える
+      const lowMax = (g, h) => { let m = -Infinity; for (let j = -h; j <= h; j++) m = Math.max(m, lp[((g + j) % L + L) % L]); return m; };
+      const hw = Math.max(kk, Math.floor(P.LOW_DOM_HALF * I * FR)); const lr = Math.max(0, ...strong.map(g => lowMax(g, hw)));
+      const far = g => strong.every(h => { const d = Math.abs(g - h) / FR; return Math.min(d, I - d) >= P.AMBIG_SEP * I; });
+      const extra = pk.filter(g => prof[g] >= P.LOW_CAND * mx && prof[g] < P.AMBIG * mx && far(g) && lowMax(g, hw) >= P.LOW_DOM * lr && lowMax(g, hw) > 0);
+      if (extra.length) { for (const g of extra) low.set(g, lowMax(g, kk)); strong = extra; }
+    }
     if (strong.length > 1) { const lm = Math.max(...strong.map(g => low.get(g))); strong = strong.filter(g => low.get(g) >= P.AMBIG * lm); }
     const tau = g => lo + g / FR;
     return { I, bb, prof, tau, strong, mx, contrast: mx / (mean + 1e-12), low };

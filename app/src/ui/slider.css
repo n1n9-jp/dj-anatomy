@@ -1,1 +1,115 @@
-/* 1点スライダー（single-point-slider の定義）。U-1 が書く。 */
+/* 1点スライダー（anthropic-skills:single-point-slider の定義）＋ デッキ／ミキサーのパネルの見た目（U-1）。
+   色は tokens.css の変数から取る。--rule＝トラックの線、--paper＝つまみの縁、--ink＝つまみ。 */
+
+/* ---------- 1点スライダー ---------- */
+.seek-wrap { position: relative; height: 28px; width: 100%; }
+.seek {
+  -webkit-appearance: none; appearance: none; background: transparent;
+  position: relative; display: block; width: 100%; height: 28px; margin: 0; padding: 0; cursor: ew-resize;
+}
+.seek:disabled { cursor: default; }
+.seek-wrap:has(> .seek:disabled) { opacity: .4; }   /* 目盛りごと薄くする（つまみが目盛りを透かさない） */
+.seek:focus { outline: none; }
+/* トラック：端から端まで同じ色・同じ太さの1本（つまみの左右で同じ。塗りなし） */
+.seek::-webkit-slider-runnable-track { height: 2px; background: var(--rule); border-radius: 1px; }
+.seek::-moz-range-track { height: 2px; background: var(--rule); border-radius: 1px; }
+.seek::-moz-range-progress { background: transparent; }
+/* つまみ：直径20px。背景色の縁3px＋外側の細い輪で、トラックからくっきり浮かせる */
+.seek::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 20px; height: 20px; margin-top: -9px;
+  border: 3px solid var(--paper); border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--ink);
+}
+.seek::-moz-range-thumb {
+  width: 14px; height: 14px;
+  border: 3px solid var(--paper); border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--ink);
+}
+.seek:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 4.5px var(--ink-soft); }
+.seek:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 4.5px var(--ink-soft); }
+/* 目盛り：1本だけ。つまみの中心は両端から10px内側を動くので、その幅で位置を出す（つまみより背を低くして、重なったらつまみが隠す） */
+.seek-tick {
+  position: absolute; top: 50%; width: 2px; height: 14px; margin-top: -7px; background: var(--ink-soft); pointer-events: none;
+  left: calc(10px + (100% - 20px) * var(--tick, .5) - 1px);
+}
+.seek-tick[hidden] { display: none; }
+
+/* ---------- パネル共通 ---------- */
+.panel { box-sizing: border-box; font-family: var(--font-sans); font-size: 13px; color: var(--ink); background: var(--paper); }
+.panel *, .panel *::before, .panel *::after { box-sizing: border-box; }
+.panel button { font: inherit; color: inherit; cursor: pointer; }
+.panel button:disabled { cursor: default; opacity: .4; }
+.panel button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.panel .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* A・B の印：色と、点の形（A●・B◆）と、文字を全部付ける */
+.deck-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 11px;
+  font: 600 13px var(--font-mono); letter-spacing: .02em;
+}
+.deck-chip[data-deck="A"] { background: var(--deck-a); color: #fff; }
+.deck-chip[data-deck="B"] { background: var(--deck-b); color: var(--ink); }
+.deck-name[data-deck="A"] { color: var(--deck-a); }
+.deck-name[data-deck="B"] { color: var(--deck-b-text); }
+
+/* 2択・トグルのボタン */
+.seg { display: inline-flex; border: 1px solid var(--ink-soft); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 0 10px; height: 26px; font: 12px var(--font-mono); white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--ink-soft); }
+.seg button[aria-checked="true"], .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+/* ---------- デッキのパネル ---------- */
+.deck-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 12px; min-width: 340px; }
+.deck-panel[data-deck="A"] { border-top: 4px solid var(--deck-a); }
+.deck-panel[data-deck="B"] { border-top: 4px solid var(--deck-b); }
+
+.deck-head { display: flex; align-items: center; gap: 10px; }
+.deck-title {
+  flex: 1; min-width: 0; height: 44px; text-align: left; padding: 3px 10px;
+  border: 1px dashed var(--ink-soft); border-radius: 4px; background: transparent;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.deck-title.is-dragover { border-style: solid; border-color: var(--ink); background: rgba(34, 32, 28, .06); }
+.deck-title .name { font: italic 600 17px/1.2 var(--font-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck-title .sub { font: 11px/1.2 var(--font-mono); color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck-title.is-empty .name { font: 13px var(--font-sans); color: var(--ink-soft); }
+.deck-title.is-error .name { color: #9A2B1F; font: 13px var(--font-sans); }
+.deck-remain { min-width: 64px; text-align: right; font: 600 18px var(--font-mono); font-variant-numeric: tabular-nums; }
+.deck-remain .cap { display: block; font: 10px var(--font-mono); color: var(--ink-soft); }
+
+.deck-stats { display: flex; gap: 18px; font: 12px var(--font-mono); color: var(--ink-soft); }
+.deck-stats b { font-weight: 600; color: var(--ink); margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+.deck-transport { display: flex; align-items: center; gap: 8px; }
+.btn {
+  height: 36px; min-width: 44px; padding: 0 14px; border: 1px solid var(--ink-soft); border-radius: 6px; background: transparent;
+  font: 600 13px var(--font-sans); touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.btn.play { min-width: 112px; }
+.btn.play[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn.nudge { min-width: 48px; padding: 0 10px; }
+/* ナッジ：押している間だけ縁を濃く（レイアウトを動かさないよう、太さは box-shadow で足す） */
+.btn.nudge.is-pressed { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); background: rgba(34, 32, 28, .1); }
+.deck-transport .gap { flex: 1; }
+.nudge-cap { font: 11px var(--font-mono); color: var(--ink-soft); }
+
+.deck-pitch { display: flex; flex-direction: column; gap: 0; }
+.deck-pitch .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.deck-pitch .cap { font: 11px var(--font-mono); color: var(--ink-soft); }
+.deck-pitch .readout { font: 600 14px var(--font-mono); font-variant-numeric: tabular-nums; min-width: 17ch; text-align: right; white-space: nowrap; }
+.deck-opts { display: flex; align-items: center; gap: 12px; }
+.deck-opts .gap { flex: 1; }
+.deck-opts .cap { font: 11px var(--font-mono); color: var(--ink-soft); }
+
+/* ---------- ミキサーのパネル ---------- */
+.mixer-panel { padding: 10px 14px 12px; min-width: 340px; }
+.mixer-grid { display: grid; grid-template-columns: 1fr 104px 1fr; column-gap: 12px; row-gap: 0; align-items: center; }
+.mixer-grid .head { display: flex; justify-content: center; align-items: center; height: 30px; }
+.mixer-grid .band { text-align: center; font: 11px var(--font-mono); color: var(--ink-soft); }
+.mixer-grid .sep { grid-column: 1 / -1; height: 1px; background: var(--rule); margin: 3px 0; }
+.mixer-xf { display: grid; grid-template-columns: auto 1fr auto; column-gap: 10px; align-items: center; margin-top: 2px; }
+.mixer-xf .deck-name { font: 600 13px var(--font-mono); }
+.mixer-panel > .sep { height: 1px; background: var(--rule); margin: 6px 0 4px; }
+
+/* 再生／一時停止のアイコン（書体に頼らず CSS で描く） */
+.ico { display: inline-block; vertical-align: -1px; margin-right: 6px; }
+.ico-play { width: 0; height: 0; border-left: 10px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+.ico-pause { width: 11px; height: 12px; border-left: 4px solid currentColor; border-right: 4px solid currentColor; }

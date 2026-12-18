@@ -1,10 +1,220 @@
-// デッキのパネル（曲名・BPM・再生／CUE／ナッジ・ピッチ）。U-1 が実装する。Props／Callbacks の中身は担当が決める（F0 では空）。
+// デッキのパネル（曲名＝ドロップ先、BPM・キー・エネルギー・残り時間、再生／CUE／ナッジ、ピッチ）。
+// store には触らない。見た目は slider.css の「デッキのパネル」の節。
+import './slider.css';
+import type { DeckId, DeckState } from '../types';
 import type { UiHandle } from './handle';
+import { mountSlider } from './slider';
 
-export interface DeckPanelProps {}
-export interface DeckPanelCallbacks {}
+export interface DeckPanelProps {
+  deck: DeckId;
+  status: DeckState['status'];   // 'ready' 以外では再生・CUE・ナッジ・ピッチを使えなくする
+  progress?: number;             // 'analyzing' のときの 0〜1（任意）
+  error?: string;                // 'error' のときの文
+  title: string | null;
+  artist?: string | null;
+  bpm: number | null;            // 曲のBPM（ピッチ0%のとき）。グリッドなしは null
+  key: string | null;            // 例 "8A"
+  energy: number | null;
+  remainingSec: number | null;   // 残り秒（null は「—」）
+  playing: boolean;
+  pitchPct: number;              // 現在のピッチ（%）。rate = 1 + pitchPct/100
+  pitchRangePct: 8 | 16;
+  keylock: boolean;
+}
+export interface DeckPanelCallbacks {
+  onFile(file: File): void;                       // 曲名の欄にドロップ、またはクリックで選んだファイル
+  onPlayPause(): void;
+  onCue(): void;                                  // Cue 1 への頭出し
+  onNudge(dir: -1 | 1, down: boolean): void;      // ◀（-1：遅く）▶（+1：速く）。押した＝true、離した＝false。押している間だけ
+  onPitch(pct: number): void;                     // スライダー・キー・ダブルクリック（0%）。0.01% 刻み
+  onPitchRange(range: 8 | 16): void;
+  onKeylock(on: boolean): void;
+}
+
+// ---- 書式（単体テスト対象）----
+const MINUS = '\u2212';
+
+/** ピッチ（%）の文字。小数は最大2桁（0.01% 刻みが見えるように）、末尾の0は1桁まで削る。例 1.6→"+1.6%"、1.63→"+1.63%"、0→"0.0%"、-0.5→"−0.5%" */
+export function formatPct(pct: number): string {
+  let s = Math.abs(pct).toFixed(2);
+  if (s.endsWith('0')) s = s.slice(0, -1);
+  if (Number(s) === 0) return `${s}%`;
+  return `${pct < 0 ? MINUS : '+'}${s}%`;
+}
+
+/** 「+1.6% → 126.0 BPM」。BPM が分からないときはピッチだけ。 */
+export function formatPitch(pct: number, bpm: number | null): string {
+  if (bpm === null) return formatPct(pct);
+  return `${formatPct(pct)} → ${(bpm * (1 + pct / 100)).toFixed(1)} BPM`;
+}
+
+/** 残り時間「−3:21」。null は「−:−−」。 */
+export function formatRemaining(sec: number | null): string {
+  if (sec === null || !Number.isFinite(sec)) return `${MINUS}:${MINUS}${MINUS}`;
+  const s = Math.max(0, Math.round(sec));
+  return `${MINUS}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// ---- 部品 ----
+type Attrs = Record<string, string>;
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, attrs?: Attrs, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (attrs) for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
 
 export function mountDeckPanel(el: HTMLElement, callbacks: DeckPanelCallbacks): UiHandle<DeckPanelProps> {
-  void el; void callbacks;
-  throw new Error('todo');
+  const root = h('div', 'panel deck-panel');
+  const chip = h('span', 'deck-chip');
+  const titleBtn = h('button', 'deck-title is-empty', { type: 'button' });
+  const nameEl = h('span', 'name');
+  const subEl = h('span', 'sub');
+  titleBtn.append(nameEl, subEl);
+  const fileInput = h('input', '', { type: 'file', accept: 'audio/*,.m4a,.mp3', hidden: '' });
+  const remain = h('div', 'deck-remain');
+  const remainVal = h('span', 'mono');
+  remain.append(h('span', 'cap', undefined, '残り'), remainVal);
+  root.append(h('div', 'deck-head'));
+  root.firstElementChild!.append(chip, titleBtn, remain, fileInput);
+
+  const stats = h('div', 'deck-stats');
+  const bpmVal = h('b'), keyVal = h('b'), energyVal = h('b');
+  const stat = (label: string, v: HTMLElement) => { const s = h('span'); s.append(label, v); return s; };
+  stats.append(stat('BPM', bpmVal), stat('KEY', keyVal), stat('ENERGY', energyVal));
+
+  const transport = h('div', 'deck-transport');
+  const playBtn = h('button', 'btn play', { type: 'button' });
+  const cueBtn = h('button', 'btn cue', { type: 'button', 'aria-label': 'CUE（Cue 1 へ頭出し）' }, 'CUE');
+  const nudgeBack = h('button', 'btn nudge', { type: 'button', 'aria-label': 'ナッジ：遅く（押している間だけ）' }, '◀');
+  const nudgeFwd = h('button', 'btn nudge', { type: 'button', 'aria-label': 'ナッジ：速く（押している間だけ）' }, '▶');
+  transport.append(playBtn, cueBtn, h('span', 'gap'), h('span', 'nudge-cap', undefined, 'ナッジ'), nudgeBack, nudgeFwd);
+
+  const pitch = h('div', 'deck-pitch');
+  const pitchRow = h('div', 'row');
+  const readout = h('span', 'readout');
+  pitchRow.append(h('span', 'cap', undefined, 'PITCH（ダブルクリックか0キーで0%）'), readout);
+  const sliderHost = h('div');
+  pitch.append(pitchRow, sliderHost);
+
+  const opts = h('div', 'deck-opts');
+  const rangeSeg = h('div', 'seg', { role: 'radiogroup', 'aria-label': 'ピッチの幅' });
+  const r8 = h('button', '', { type: 'button', role: 'radio' }, '±8%');
+  const r16 = h('button', '', { type: 'button', role: 'radio' }, '±16%');
+  rangeSeg.append(r8, r16);
+  const keylockBtnWrap = h('div', 'seg');
+  const keylockBtn = h('button', '', { type: 'button' }, 'キーロック');
+  keylockBtnWrap.append(keylockBtn);
+  opts.append(h('span', 'cap', undefined, '幅'), rangeSeg, h('span', 'gap'), keylockBtnWrap);
+
+  root.append(stats, transport, pitch, opts);
+  el.append(root);
+
+  let props: DeckPanelProps | null = null;
+  const slider = mountSlider(sliderHost, {
+    onInput: (v) => callbacks.onPitch(v),
+  });
+
+  // ---- 操作 ----
+  playBtn.addEventListener('click', () => callbacks.onPlayPause());
+  cueBtn.addEventListener('click', () => callbacks.onCue());
+  r8.addEventListener('click', () => callbacks.onPitchRange(8));
+  r16.addEventListener('click', () => callbacks.onPitchRange(16));
+  keylockBtn.addEventListener('click', () => { if (props) callbacks.onKeylock(!props.keylock); });
+
+  // ナッジ：押している間だけ。離す・外れる・フォーカスを失う・パネルが消えるのどれでも必ず離す
+  const releases: Array<() => void> = [];
+  const wireNudge = (btn: HTMLButtonElement, dir: -1 | 1) => {
+    let down = false;
+    const press = () => { if (down || btn.disabled) return; down = true; btn.classList.add('is-pressed'); callbacks.onNudge(dir, true); };
+    const release = () => { if (!down) return; down = false; btn.classList.remove('is-pressed'); callbacks.onNudge(dir, false); };
+    btn.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; btn.setPointerCapture?.(e.pointerId); press(); });
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('lostpointercapture', release);
+    btn.addEventListener('blur', release);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    btn.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); } });
+    btn.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') release(); });
+    releases.push(release);
+  };
+  wireNudge(nudgeBack, -1);
+  wireNudge(nudgeFwd, 1);
+
+  // 曲名の欄＝ドロップ先（クリックで選ぶことも）
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+  titleBtn.addEventListener('dragenter', (e) => { if (hasFiles(e)) { e.preventDefault(); titleBtn.classList.add('is-dragover'); } });
+  titleBtn.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; titleBtn.classList.add('is-dragover'); } });
+  titleBtn.addEventListener('dragleave', () => titleBtn.classList.remove('is-dragover'));
+  titleBtn.addEventListener('drop', (e) => {
+    e.preventDefault();
+    titleBtn.classList.remove('is-dragover');
+    const f = e.dataTransfer?.files?.[0];
+    if (f) callbacks.onFile(f);
+  });
+  titleBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files?.[0];
+    fileInput.value = '';
+    if (f) callbacks.onFile(f);
+  });
+
+  return {
+    update(p) {
+      props = p;
+      const ready = p.status === 'ready';
+      root.dataset.deck = p.deck;
+      chip.dataset.deck = p.deck;
+      chip.textContent = `${p.deck === 'A' ? '●' : '◆'} ${p.deck}`;
+      chip.setAttribute('aria-label', `デッキ ${p.deck}`);
+
+      titleBtn.classList.toggle('is-empty', p.status === 'empty');
+      titleBtn.classList.toggle('is-error', p.status === 'error');
+      titleBtn.setAttribute('aria-label', `デッキ ${p.deck}：曲を読み込む（ファイルをドロップ、またはクリックして選ぶ）`);
+      let name: string, sub = '';
+      switch (p.status) {
+        case 'empty': name = '曲をここにドロップ'; sub = 'またはクリックして選ぶ'; break;
+        case 'loading': name = '読み込み中…'; break;
+        case 'analyzing': name = p.title ?? '解析中…'; sub = `解析中${p.progress !== undefined ? ` ${Math.round(p.progress * 100)}%` : '…'}`; break;
+        case 'error': name = p.error ?? '読み込めませんでした'; sub = 'ほかのファイルをドロップできます'; break;
+        default: name = p.title ?? '(無題)'; sub = p.artist ?? '';
+      }
+      nameEl.textContent = name;
+      subEl.textContent = sub;
+      subEl.hidden = sub === '';
+
+      remainVal.textContent = ready ? formatRemaining(p.remainingSec) : formatRemaining(null);
+      bpmVal.textContent = p.bpm === null ? '—' : p.bpm.toFixed(1);
+      keyVal.textContent = p.key ?? '—';
+      energyVal.textContent = p.energy === null ? '—' : String(p.energy);
+
+      playBtn.replaceChildren(h('span', `ico ${p.playing ? 'ico-pause' : 'ico-play'}`, { 'aria-hidden': 'true' }), p.playing ? '一時停止' : '再生');
+      playBtn.setAttribute('aria-pressed', String(p.playing));
+      playBtn.setAttribute('aria-label', p.playing ? '一時停止' : '再生');
+      playBtn.disabled = !ready;
+      cueBtn.disabled = !ready;
+      nudgeBack.disabled = !ready;
+      nudgeFwd.disabled = !ready;
+      if (!ready) releases.forEach((r) => r());
+
+      const text = formatPitch(p.pitchPct, p.bpm);
+      readout.textContent = text;
+      slider.update({
+        value: p.pitchPct, min: -p.pitchRangePct, max: p.pitchRangePct,
+        step: 0.01, coarseStep: 0.1, pageStep: 1, tick: 0, resetValue: 0,
+        ariaLabel: `デッキ ${p.deck} のピッチ`, valueText: text, disabled: !ready,
+      });
+
+      r8.setAttribute('aria-checked', String(p.pitchRangePct === 8));
+      r16.setAttribute('aria-checked', String(p.pitchRangePct === 16));
+      keylockBtn.setAttribute('aria-pressed', String(p.keylock));
+      keylockBtn.textContent = p.keylock ? 'キーロック：オン' : 'キーロック：オフ';
+    },
+    destroy() {
+      releases.forEach((r) => r());
+      slider.destroy();
+      root.remove();
+    },
+  };
 }

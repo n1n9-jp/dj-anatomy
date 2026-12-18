@@ -1,2 +1,103 @@
-// gallery.html の「パネル」の節の入口。U-1 が書く（deckPanel・mixerPanel・slider を並べる）。
-export {};
+// gallery.html の「パネル」の節。デッキ A・B、ミキサー、単体のスライダー（定義の確認用）を並べる。
+// 値は gallery の中だけで持ち、操作に応じて update し直す（本番の結線は I-1）。
+import { mountDeckPanel, type DeckPanelProps } from '../ui/deckPanel';
+import { mountMixerPanel, type MixerPanelProps } from '../ui/mixerPanel';
+import { mountSlider } from '../ui/slider';
+import type { DeckId } from '../types';
+
+const root = document.getElementById('gallery-panel')!;
+const style = document.createElement('style');
+style.textContent = `
+  #gallery-panel .stage { display: grid; grid-template-columns: 1fr minmax(380px, 1.1fr) 1fr; border: 1px solid var(--rule); max-width: 1440px; }
+  #gallery-panel .stage > div { border-right: 1px solid var(--rule); min-width: 0; }
+  #gallery-panel .stage > div:last-child { border-right: 0; }
+  #gallery-panel .log { font: 12px var(--font-mono); color: var(--ink-soft); margin: 8px 0 20px; min-height: 1.4em; }
+  #gallery-panel .single { display: grid; grid-template-columns: 180px minmax(240px, 420px) 1fr; gap: 10px 16px; align-items: center; margin-top: 12px; max-width: 900px; }
+  #gallery-panel .single .cap { font: 12px var(--font-mono); color: var(--ink-soft); }
+  #gallery-panel .single .val { font: 12px var(--font-mono); }
+  #gallery-panel h3 { font: 600 12px var(--font-mono); margin: 20px 0 0; color: var(--ink-soft); }
+`;
+document.head.append(style);
+
+const log = document.createElement('div');
+log.className = 'log';
+const say = (s: string) => { log.textContent = s; };
+
+// ---- デッキ ----
+const decks: Record<DeckId, DeckPanelProps> = {
+  A: { deck: 'A', status: 'ready', title: 'Deep Space Groove', artist: 'Studio Nine', bpm: 124.0, key: '8A', energy: 7,
+       remainingSec: 201, playing: true, pitchPct: 0, pitchRangePct: 8, keylock: true },
+  B: { deck: 'B', status: 'ready', title: 'Tokyo Night Drive', artist: 'Hikari', bpm: 124.0, key: '9A', energy: 6,
+       remainingSec: 254, playing: false, pitchPct: 1.6, pitchRangePct: 8, keylock: false },
+};
+const deckHandles = {} as Record<DeckId, ReturnType<typeof mountDeckPanel>>;
+
+const stage = document.createElement('div');
+stage.className = 'stage';
+const cellA = document.createElement('div'), cellM = document.createElement('div'), cellB = document.createElement('div');
+stage.append(cellA, cellM, cellB);
+
+for (const [d, cell] of [['A', cellA], ['B', cellB]] as const) {
+  deckHandles[d] = mountDeckPanel(cell, {
+    onFile: (f) => { say(`デッキ ${d} に ${f.name} をドロップ`); },
+    onPlayPause: () => { decks[d] = { ...decks[d], playing: !decks[d].playing }; deckHandles[d].update(decks[d]); say(`デッキ ${d}：${decks[d].playing ? '再生' : '一時停止'}`); },
+    onCue: () => say(`デッキ ${d}：CUE`),
+    onNudge: (dir, down) => say(`デッキ ${d}：ナッジ ${dir < 0 ? '◀' : '▶'} ${down ? '押した' : '離した'}`),
+    onPitch: (pct) => { decks[d] = { ...decks[d], pitchPct: pct }; deckHandles[d].update(decks[d]); say(`デッキ ${d}：ピッチ ${pct}`); },
+    onPitchRange: (r) => {
+      const pct = Math.max(-r, Math.min(r, decks[d].pitchPct));
+      decks[d] = { ...decks[d], pitchRangePct: r, pitchPct: pct }; deckHandles[d].update(decks[d]); say(`デッキ ${d}：幅 ±${r}%`);
+    },
+    onKeylock: (on) => { decks[d] = { ...decks[d], keylock: on }; deckHandles[d].update(decks[d]); say(`デッキ ${d}：キーロック ${on ? 'オン' : 'オフ'}`); },
+  });
+  deckHandles[d].update(decks[d]);
+}
+
+// ---- ミキサー ----
+let mixer: MixerPanelProps = { eq: { A: [0, 0, 0], B: [0, -0.4, 0.25] }, eqKind: 'isolator', fader: { A: 1, B: 0.7 }, xf: 0.5 };
+const mixerHandle = mountMixerPanel(cellM, {
+  onEq: (d, band, pos) => { const eq = { ...mixer.eq, [d]: mixer.eq[d].map((v, i) => (i === band ? pos : v)) } as MixerPanelProps['eq']; mixer = { ...mixer, eq }; mixerHandle.update(mixer); say(`EQ ${d} 帯域${band}：${pos}`); },
+  onEqKind: (kind) => { mixer = { ...mixer, eqKind: kind }; mixerHandle.update(mixer); say(`EQの種類：${kind}`); },
+  onFader: (d, v) => { mixer = { ...mixer, fader: { ...mixer.fader, [d]: v } }; mixerHandle.update(mixer); say(`フェーダー ${d}：${v}`); },
+  onCrossfader: (x) => { mixer = { ...mixer, xf: x }; mixerHandle.update(mixer); say(`クロスフェーダー：${x}`); },
+});
+mixerHandle.update(mixer);
+
+root.append(stage, log);
+
+// ---- 空・読み込み中・解析中・エラーの見え方 ----
+const states = document.createElement('div');
+states.className = 'stage';
+states.dataset.states = '';
+const stateProps: DeckPanelProps[] = [
+  { ...decks.A, status: 'empty', title: null, artist: null, bpm: null, key: null, energy: null, remainingSec: null, playing: false },
+  { ...decks.B, status: 'analyzing', progress: 0.42, remainingSec: null, playing: false, title: 'Tokyo Night Drive' },
+  { ...decks.A, status: 'error', error: 'この形式は読み込めません', title: null, bpm: null, key: null, energy: null, remainingSec: null, playing: false },
+];
+const stateCells = stateProps.map(() => document.createElement('div'));
+states.append(...stateCells);
+stateProps.forEach((p, i) => mountDeckPanel(stateCells[i], {
+  onFile: () => {}, onPlayPause: () => {}, onCue: () => {}, onNudge: () => {}, onPitch: () => {}, onPitchRange: () => {}, onKeylock: () => {},
+}).update(p));
+const h3a = document.createElement('h3'); h3a.textContent = 'デッキの状態：空／解析中／エラー';
+root.append(h3a, states);
+
+// ---- 単体のスライダー（定義の確認用。つまみの左右でトラックが同じ、塗りなし、0 に目盛り1本）----
+const h3b = document.createElement('h3'); h3b.textContent = '1点スライダー：値を変えても、トラックは塗られない';
+const single = document.createElement('div');
+single.className = 'single';
+const cases = [
+  { cap: 'ピッチ −5.20%（左寄り）', value: -5.2, min: -8, max: 8, step: 0.01, tick: 0 as number },
+  { cap: 'ピッチ 0%（つまみが目盛りの上）', value: 0, min: -8, max: 8, step: 0.01, tick: 0 },
+  { cap: 'ピッチ +7.80%（右寄り）', value: 7.8, min: -8, max: 8, step: 0.01, tick: 0 },
+  { cap: '無効（disabled）', value: 3, min: -8, max: 8, step: 0.01, tick: 0, disabled: true },
+];
+for (const c of cases) {
+  const cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = c.cap;
+  const host = document.createElement('div');
+  const val = document.createElement('div'); val.className = 'val'; val.textContent = String(c.value);
+  single.append(cap, host, val);
+  const s = mountSlider(host, { onInput: (v) => { val.textContent = String(v); s.update({ ...c, value: v, ariaLabel: c.cap }); } });
+  s.update({ ...c, ariaLabel: c.cap });
+}
+root.append(h3b, single);

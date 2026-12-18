@@ -210,7 +210,8 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
   - S2（2デッキの相対表示）は合格。2デッキそれぞれの予約区間から計算した表示と実際のずれの差は、速度一定で−1.9〜+2.2ms、ピッチを動かしながらでも±2ms程度。
   - ただし、70ms先の予約を短い間隔（16msごと）で送ると、表示が最大63msずれる。`schedule()` が先の予約を消す一方で、音はすでに作られているため。**方針**：速度のつまみの操作はすぐ反映で送り、70ms先の予約は大きな変更（頭出しなど）だけに使う（K2の方針を修正）。
   - 表示はrequestAnimationFrameごとに計算し、`getOutputTimestamp()` で「いま出ている音の時刻」に外挿する。
-  - E4（再生中の負荷）は合格。2デッキ＋EQ＋AnalyserNodeを描画しながら10分間、LR8・LR4とも音切れ0回。LR8の上乗せはLR4より1コアの約1.2%で、**LR8を既定にすることを確定**。矢崎のノートPC、Safari・Firefoxでは未確認。
+  - E4（再生中の負荷）は合格。2デッキ＋EQ＋AnalyserNodeを描画しながら10分間、LR8・LR4とも音切れ0回。LR8の上乗せはLR4より1コアの約1.2%で、**LR8を既定にすることを確定**。
+  - 矢崎のノートPC（macOS、10コア、メモリ32GB、バッテリー駆動）で1分間：音切れ0回、rAFの間隔は平均16.67ms・最大17.7ms（20ms超0%）、1フレームの描画は平均0.64ms、outputLatency 24.0ms（2026年12月18日、`spikes/laptop-check` を Claude デスクトップアプリ内の Chromium 156 で実行）。10分間、Chromeブラウザ本体、Safari・Firefoxは未確認。
 - **比較用（案B）**：AudioBufferSourceNodeで速度を変え、SoundTouchJSの音程補正ノード（`@soundtouchjs/audio-worklet`、MPL-2.0）を後ろにつなぐ【文書：[README](https://cdn.jsdelivr.net/npm/@soundtouchjs/audio-worklet@2.0.3/README.md)】。案Aが検証に通らなかったときの予備。
 - **メモリ**：6分のステレオ曲を48kHz・float32で持つと1曲あたり約138MB【推測・計算】。しかも1曲の音声は、メインスレッドのAudioBuffer、signalsmithに `addBuffers()` で渡すコピー、解析用にWorkerへ渡すコピー、ハッシュ計算用の `file.arrayBuffer()` と、複数の場所に同時に存在しうる。1曲で300〜500MBになりうるので、コピーごとに持ち主と解放のタイミング（`dropBuffers`、Transferableでの受け渡し）を決める。検証K6で最大メモリ使用量を測る。
 

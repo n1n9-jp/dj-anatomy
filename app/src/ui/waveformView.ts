@@ -5,8 +5,16 @@
 import type { DriftSegment, Sec, Waveform } from '../types';
 import type { UiHandle } from './handle';
 
-/** 小節線。level は「その小節が何小節ごとの区切りか」（1＝毎小節、8、16、32）。bar は小節番号（表示用、32 のときだけ番号を描く） */
-export interface BarLine { sec: Sec; level: 1 | 8 | 16 | 32; bar: number }
+/**
+ * 小節線。level は「その小節が何小節ごとの区切りか」（1＝毎小節、8、16、32）。
+ * bar は内部の基準の小節番号（downbeat を含む小節が 0、それより前は負。track/grid.ts の viewBarLines の戻り値と同じ形で、そのまま渡せる）。
+ * 画面に番号を描くのは level 32 の線だけで、そのとき +1 して出す（0 → 「1」、32 → 「33」）。
+ * grid.ts の BarLine（level なし）との取り違えを避けるため、こちらは WaveBarLine。
+ */
+export interface WaveBarLine { sec: Sec; level: 1 | 8 | 16 | 32; bar: number }
+
+/** 画面に出す小節番号（内部の 0 始まり → 1 始まり） */
+export function barLabel(bar: number): string { return String(bar + 1); }
 
 export interface WaveformViewProps {
   /** 波形。null（読み込み前）なら波形は描かず、小節線とずれの帯だけ */
@@ -16,7 +24,7 @@ export interface WaveformViewProps {
   /** 画面の幅が何秒ぶんか（拡大率）。例：16 */
   windowSec: number;
   /** 小節線（sec の昇順）。画面の外のぶんも含めてよい */
-  bars: readonly BarLine[];
+  bars: readonly WaveBarLine[];
   /** グリッドの拍の時刻（秒、Grid.beats）。drift の beat 番号を秒に直すために使う。drift があるなら渡す */
   beats?: ArrayLike<number> | null;
   /** ずれの区間（DriftSegment.fromBeat〜toBeat は beats の添字。toBeat は区間の終わりの拍）。null／未指定なら帯は出さない */
@@ -28,7 +36,7 @@ export interface WaveformViewProps {
 }
 export interface WaveformViewCallbacks {}
 
-// ---- 仮の色・寸法（配色の最終決定は M1 のあと。tokens.css に同名の変数があればそちらを読む） ----
+// ---- 仮の色・寸法（配色の最終決定は M1 のあと。tokens.css の --wave-*／--drift-* があればそちらを読み、なければこの定数） ----
 export const WAVE_FALLBACK = {
   low: '#B0553D', mid: '#C9A24A', high: '#5C8DA6',   // tokens.css の --wave-low / mid / high と同じ（彩度を落とした3色）
   paper: '#F3EEE4', ink: '#22201C',
@@ -101,7 +109,7 @@ function readPalette(el: HTMLElement): Palette {
     played: bands.map((c) => mix(c, ink, PLAYED_INK_MIX)) as Palette['played'],
     unplayed: bands.map((c) => mix(c, paper, UNPLAYED_PAPER_MIX)) as Palette['unplayed'],
     paper: `rgb(${paper.join(',')})`, ink, inkCss: `rgb(${ink.join(',')})`,
-    driftOk: WAVE_FALLBACK.driftOk, driftOff: WAVE_FALLBACK.driftOff, driftUnknown: WAVE_FALLBACK.driftUnknown,
+    driftOk: v('--drift-ok', WAVE_FALLBACK.driftOk), driftOff: v('--drift-off', WAVE_FALLBACK.driftOff), driftUnknown: v('--drift-unknown', WAVE_FALLBACK.driftUnknown),
     mono: v('--font-mono', 'ui-monospace, Menlo, Consolas, monospace'),
   };
 }
@@ -255,7 +263,7 @@ export function mountWaveformView(el: HTMLElement, callbacks: WaveformViewCallba
         if (x + lw < 0 || x > W) continue;
         ctx.fillStyle = `rgba(${ir},${ig},${ib2},${st.alpha})`;
         ctx.fillRect(x, top, lw, areaH);
-        if (bl.level === 32) labels.push({ x: x + lw, text: String(bl.bar) });
+        if (bl.level === 32) labels.push({ x: x + lw, text: barLabel(bl.bar) });
       }
       for (const l of labels) {                              // 番号は線の右に、紙色の下地を敷いて読めるように
         const tw = Math.ceil(ctx.measureText(l.text).width), pad = Math.round(2 * dpr);

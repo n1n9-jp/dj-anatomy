@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grid, MikTags } from '../../src/types';
-import { barLines, beatLengthAt, beatPhase, gridFromMik, timeOfBeat } from '../../src/track/grid';
+import { barLines, beatLengthAt, beatPhase, cue1Of, gridFromMik, timeOfBeat, viewBarLines } from '../../src/track/grid';
 
 // ---- 補助 ----
 function tags(p: Partial<MikTags>): MikTags {
@@ -155,11 +155,13 @@ describe('gridFromMik：8分音符の一覧（tempo の2倍）', () => {
     expect(g.cueOffBeat).toBe(true);
   });
 
-  it('許容：比が数%以内なら間引く。それより外れたら間引かない', () => {
+  it('許容：ちょうど2倍（差 0.1% 以内）なら間引く。それより外れたら間引かない', () => {
     const mk = (ratio: number) => must(tags({ tempo: 120, beats: line(0, 60 / (240 * ratio), 40) }));
     expect(mk(1.0).halvedFrom8th).toBe(true);
-    expect(mk(1.02).halvedFrom8th).toBe(true);
-    expect(mk(0.98).halvedFrom8th).toBe(true);
+    expect(mk(1.0005).halvedFrom8th).toBe(true);
+    expect(mk(0.9995).halvedFrom8th).toBe(true);
+    expect(mk(1.02).halvedFrom8th).toBe(false);
+    expect(mk(0.98).halvedFrom8th).toBe(false);
     expect(mk(1.1).halvedFrom8th).toBe(false);
     expect(mk(0.9).halvedFrom8th).toBe(false);
     // tempo と等しい（4分音符の一覧）は間引かない
@@ -167,7 +169,7 @@ describe('gridFromMik：8分音符の一覧（tempo の2倍）', () => {
   });
 
   it('許容内でわずかに外れる倍でも bpm は tempo、間引き後の拍の位置は元の拍そのまま', () => {
-    const beats = line(0, 60 / (240 * 1.015), 40);
+    const beats = line(0, 60 / (240 * 1.0005), 40);
     const g = must(tags({ tempo: 120, beats }));
     expect(g.bpm).toBe(120);
     for (let i = 0; i < g.beats.length; i++) expect(g.beats[i]).toBe(beats[2 * i]);
@@ -442,5 +444,51 @@ describe('barLines', () => {
     expect(g.halvedFrom8th).toBe(true);
     expect(g.downbeatIndex).toBe(2);
     expect(barLines(g, 0, 8, 1).map((l) => l.sec)).toEqual([1, 3, 5, 7]);
+  });
+});
+
+describe('cue1Of', () => {
+  it('名前が「Cue 1」のキュー（大文字小文字・空白・先頭の0は問わない）。なければ先頭。空なら null', () => {
+    const a = cue('Cue 2', 3), b = cue(' cue 01 ', 5);
+    expect(cue1Of([a, b])).toBe(b);
+    expect(cue1Of([a, cue('Cue 3', 9)])).toBe(a);
+    expect(cue1Of([])).toBeNull();
+  });
+});
+
+describe('viewBarLines', () => {
+  const base = { beats: line(0, 0.5, 400) }; // 120BPM、1小節 2 秒、0〜199.5 秒
+
+  it('level 32→16→8→1 を1本にまとめる：同じ sec は大きい level、sec の昇順、bar は内部の基準（0 始まり）', () => {
+    const g = grid({ ...base, downbeatIndex: 4 }); // 2.0 秒が bar 0
+    const ls = viewBarLines(g, 0, 150);
+    expect(ls.map((l) => l.sec)).toEqual([...ls.map((l) => l.sec)].sort((a, b) => a - b));
+    expect(new Set(ls.map((l) => l.sec)).size).toBe(ls.length);
+    for (const l of ls) {
+      expect(l.sec).toBe(2 + l.bar * 2);
+      const want = l.bar % 32 === 0 ? 32 : l.bar % 16 === 0 ? 16 : l.bar % 8 === 0 ? 8 : 1;
+      expect(l.level).toBe(want);
+    }
+    expect(ls[0]).toEqual({ sec: 0, level: 1, bar: -1 });
+    expect(ls[1]).toEqual({ sec: 2, level: 32, bar: 0 });
+    expect(ls.find((l) => l.bar === 8)!.level).toBe(8);
+    expect(ls.find((l) => l.bar === 16)!.level).toBe(16);
+    expect(ls.find((l) => l.bar === 32)!.level).toBe(32);
+    // level 1 の線と同じ本数（重複して増えない）
+    expect(ls.length).toBe(barLines(g, 0, 150, 1).length);
+  });
+
+  it('downbeat より前（負の bar）も同じ規則。bar -0 にならない', () => {
+    const g = grid({ ...base, downbeatIndex: 80 }); // 40 秒が bar 0
+    const ls = viewBarLines(g, 0, 60);
+    expect(ls.map((l) => l.bar)).toContain(-20);
+    expect(ls.find((l) => l.bar === -16)!.level).toBe(16);
+    expect(ls.find((l) => l.bar === -8)!.level).toBe(8);
+    expect(ls.find((l) => l.bar === -1)!.level).toBe(1);
+    for (const l of ls) expect(Object.is(l.bar, -0)).toBe(false);
+  });
+
+  it('不正な範囲は空', () => {
+    expect(viewBarLines(grid({ ...base }), 10, 2)).toEqual([]);
   });
 });

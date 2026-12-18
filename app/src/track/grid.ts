@@ -8,11 +8,12 @@
 //
 // 関数の形（F0 の仮置きからの変更なし）
 // - 「位相」「k 番目の拍」の k は、Grid.beats の添字（downbeatIndex 基準ではない）。小数は拍の間の位置。
-// - barLines の bar は downbeatIndex の小節が 0。1小節＝4拍。
+// - barLines の bar は downbeatIndex の小節が 0（それより前は負）。1小節＝4拍。画面に番号を出すときだけ +1 する。
+//   アプリ全体で小節番号の内部の基準はこれ（analysis/waveform.ts の BarStat.bar も同じ）。
 import type { Grid, MikCue, MikTags, Sec } from '../types';
 
-/** 一覧の BPM が tempo の2倍とみなす許容（比の差。3%）。実測の2曲は 0.1% 以内 */
-const HALVE_TOLERANCE = 0.03;
+/** 一覧の BPM が tempo の2倍とみなす許容（比の差。0.1%）。beatgrid.md 6章「ちょうど2倍（差0.1%以内）」。実測の2曲は 0.1% 以内 */
+const HALVE_TOLERANCE = 0.001;
 /** constant とみなす間隔のばらつき（(最大−最小)÷中央値）。固定グリッドの実測は 1e-11 秒程度 */
 const CONSTANT_SPREAD = 0.002;
 /** キューが最寄りの拍からこれ以上離れていたら cueOffBeat（秒） */
@@ -36,7 +37,7 @@ function intervalsOf(beats: ArrayLike<number>): number[] {
 }
 
 /** Cue 1：名前が「Cue 1」の（大文字小文字・空白は問わない）キュー。なければ配列の先頭。キューがなければ null */
-function cue1Of(cues: MikCue[]): MikCue | null {
+export function cue1Of(cues: MikCue[]): MikCue | null {
   const named = cues.find((c) => /^\s*cue\s*0*1\s*$/i.test(c.name));
   return named ?? cues[0] ?? null;
 }
@@ -194,5 +195,26 @@ export function barLines(g: Grid, from: Sec, to: Sec, level: BarLevel): BarLine[
     const sec = timeOfBeat(g, d + bar * BEATS_PER_BAR);
     if (sec >= from && sec <= to) out.push({ sec, bar: bar === 0 ? 0 : bar }); // -0 を避ける
   }
+  return out;
+}
+
+/** 画面用の小節線：その線が属する最大の level（32 > 16 > 8 > 1）を付けた1本。bar は内部の基準のまま（0 始まり） */
+export interface ViewBarLine { sec: Sec; level: BarLevel; bar: number }
+
+/**
+ * from〜to（両端を含む）の画面用の小節線を、sec の昇順で返す。level 32→16→8→1 の順に barLines を呼び、
+ * 同じ sec の線は大きい level を残して1本にする。ui/waveformView.ts の WaveBarLine にそのまま渡せる。
+ */
+export function viewBarLines(g: Grid, from: Sec, to: Sec): ViewBarLine[] {
+  const seen = new Set<Sec>();
+  const out: ViewBarLine[] = [];
+  for (const level of [32, 16, 8, 1] as const) {
+    for (const l of barLines(g, from, to, level)) {
+      if (seen.has(l.sec)) continue;
+      seen.add(l.sec);
+      out.push({ sec: l.sec, level, bar: l.bar });
+    }
+  }
+  out.sort((a, b) => a.sec - b.sec);
   return out;
 }

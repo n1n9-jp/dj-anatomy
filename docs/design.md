@@ -234,6 +234,11 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 - **EQ型**：BiquadFilterNodeのlowshelf＋peaking＋highshelf【文書：[MDN](https://developer.mozilla.org/docs/Web/API/BiquadFilterNode/BiquadFilterNode)】。
 - **アイソレーター型**：Butterworthのlowpass／highpassを同じ周波数で2段重ねて24dB/octのLinkwitz-Rileyとし、3帯域に分けてGainNodeで0〜2倍にする【推測】。Web AudioではBiquadFilterNodeのlowpass／highpassのQはdB単位の共振量として読まれるので、Butterworthにするには Q = 20·log10(1/√2) ≒ −3.01 を指定する【文書：[MDN](https://developer.mozilla.org/docs/Web/API/BiquadFilterNode/Q)】。足し戻すときの位相補正（低域の経路にオールパスを入れるなど）が要る【推測】。
 - 帯域の境目の公式値は見つからなかった。出発点は約250Hzと約2.5kHz【推測】。
+- **検証E3の結果（2026年12月18日、ヘッドレスChrome 158で実行して確認。詳細は [docs/spikes/eq.md](spikes/eq.md)）**：
+  - Q=−3.01でButterworthになることを確認した（境目で−3.01dB）。0.7071をそのまま入れると、足し戻した特性に最大+7.5dBの山ができる。
+  - アイソレーター型で3帯域を1倍にしたとき、偏差は最大0.0001dBで平坦。
+  - 1つの帯域を0にしたときの帯域中心での値は、LR4（24dB/oct）で−34〜−44dB、LR8（48dB/oct）で−74〜−89dB。LR4では−60dBに届かない。
+  - **方針**：既定をLR8にし、LR4は比較用に切り替えられるようにする。ただしLR8は1チャンネルあたり双二次フィルタが18個になるので、再生中の負荷（E4）で確かめてから確定する。境目は250Hz／2.5kHzのまま（キック帯を−60dB以下で切るには約285Hz以上が要るが、上げると中域の絞りが浅くなる）。聴感は未確認。
 - 表示：EQの形は `getFrequencyResponse()` の曲線、実際に出ている音はAnalyserNodeのスペクトル。2つを分けて重ねる。AnalyserNodeは44.1kHz・fftSize 2048だと1ビンが約21.5Hzで、キック帯は約4ビンしかない【推測・計算】。
 
 ## 6. 技術検証

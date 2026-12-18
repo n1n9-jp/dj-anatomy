@@ -217,7 +217,14 @@ DJの原理（ビートマッチ、フレーズ、EQミックス、キー、セ�
 > - BPMに小数が入るか、どの欄に書くか、キューをどう保存するかは、解析済みの実ファイルで確かめてから決める（検証T1）。
 > - キーをタグから読めれば、キーの表示は第1版に前倒しできる。
 >
-> 以下は自前で検出する場合の案で、タグのない曲の予備として残す。
+> **検証T1の結果（2026年12月18日、届いたm4a 2曲とヘッドレスChrome 158で実行して確認。詳細は [docs/spikes/tags.md](spikes/tags.md)）**：
+>
+> - Mixed In Keyはm4aの独自タグ（iTunes形式の `----` アトム）に、base64のJSONで次を書いていた。`beatgrid`（テンポを小数まで、全拍の時刻の一覧）、`cuepoints`（ミリ秒。Cue 1は1拍目）、`key`、`energy`。ほかに `initialkey`、`energylevel`、`comment`（「3A - Energy 7」）、Serato向けの `markers`・`markersv2`。拍の間隔は2曲とも完全に一定だった。
+> - Chromeの `decodeAudioData` は、AACの先頭の詰め物（priming、iTunSMPBに記載）を取り除いてデコードした。MIKの拍の時刻はこの取り除いた後の時刻で書かれていると判断した。**MIKの拍・キューの時刻は、補正なし（0ms）で使う。** 拍のアタックとのずれは、偏りを補正した3つの方法で−6〜+3msだった。
+> - 未確認：Safari・Firefoxがprimingを取り除くか、mp3の場合、2曲より多くの曲での精度（B2）。読み込み時にデコード後の長さをiTunSMPBと比べて、primingの扱いを判定する仕組みを入れる。
+> - **方針**：BPM、1拍目、キュー、キー、エネルギーはMIKのタグから読む。自前の検出は、タグのない曲の予備にする。
+
+以下は自前で検出する場合の案で、タグのない曲の予備として残す。
 
 - **基本**：web-audio-beat-detector（MIT）の `guess()` を使う。`bpm` は四捨五入した値なので使わず、小数を含む `tempo` と、最初の拍の位置 `offset` を使い、そのあと拍の列への直線当てはめで詰める。探索範囲は既定で90〜180BPM【文書：[npm](https://npmjs.com/package/web-audio-beat-detector)】。
 - **候補**：Beat This!（ISMIR 2024、コードも重みもMIT）をonnxruntime-webで動かすと、拍に加えて小節の頭（ダウンビート）も推定できる【文書：[arXiv](https://arxiv.org/html/2407.21658v1)】。

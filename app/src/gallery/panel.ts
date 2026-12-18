@@ -71,7 +71,8 @@ states.className = 'stage';
 states.dataset.states = '';
 const stateProps: DeckPanelProps[] = [
   { ...decks.A, status: 'empty', title: null, artist: null, bpm: null, key: null, energy: null, remainingSec: null, playing: false },
-  { ...decks.B, status: 'analyzing', progress: 0.42, remainingSec: null, playing: false, title: 'Tokyo Night Drive' },
+  // 解析は再生と並行して進む：解析中（progress 42%）でも、再生・CUE・ナッジ・ピッチは使える。BPM・キー・ENERGY はまだ出ない
+  { ...decks.B, status: 'analyzing', progress: 0.42, title: 'Tokyo Night Drive', artist: null, bpm: null, key: null, energy: null, remainingSec: 254, playing: true },
   { ...decks.A, status: 'error', error: 'この形式は読み込めません', title: null, bpm: null, key: null, energy: null, remainingSec: null, playing: false },
 ];
 const stateCells = stateProps.map(() => document.createElement('div'));
@@ -79,8 +80,19 @@ states.append(...stateCells);
 stateProps.forEach((p, i) => mountDeckPanel(stateCells[i], {
   onFile: () => {}, onPlayPause: () => {}, onCue: () => {}, onNudge: () => {}, onPitch: () => {}, onPitchRange: () => {}, onKeylock: () => {},
 }).update(p));
-const h3a = document.createElement('h3'); h3a.textContent = 'デッキの状態：空／解析中／エラー';
+const h3a = document.createElement('h3'); h3a.textContent = 'デッキの状態：空／解析中（再生・ナッジ・ピッチは操作できる）／エラー';
 root.append(h3a, states);
+
+// ---- 狭いミキサー（EQ の種類の「アイソレーター」が「帯域」になる）----
+const narrow = document.createElement('div');
+narrow.className = 'stage';
+narrow.dataset.narrow = '';
+narrow.style.gridTemplateColumns = '380px';
+const narrowCell = document.createElement('div');
+narrow.append(narrowCell);
+mountMixerPanel(narrowCell, { onEq: () => {}, onEqKind: () => {}, onFader: () => {}, onCrossfader: () => {} }).update(mixer);
+const h3n = document.createElement('h3'); h3n.textContent = 'ミキサー（狭いとき：EQ の種類は「帯域」と出る）';
+root.append(h3n, narrow);
 
 // ---- 単体のスライダー（定義の確認用。つまみの左右でトラックが同じ、塗りなし、0 に目盛り1本）----
 const h3b = document.createElement('h3'); h3b.textContent = '1点スライダー：値を変えても、トラックは塗られない';

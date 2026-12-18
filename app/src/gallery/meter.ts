@@ -9,21 +9,28 @@ const hist = (msList: number[], firstBeat = 40) => msList.map((ms, i) => ({ beat
 interface Case { id: string; title: string; note: string; props: OffsetMeterProps }
 
 const flowing = Array.from({ length: 8 }, (_, i) => -84 + 24 * i);          // 1拍ごとに +24ms ずつ遅れていく（テンポが違う）
-const steady = [44, 47, 45, 46, 44, 47, 46, 45];                             // +45ms 前後で止まっている（位相がずれている）
+const flowingEarly = Array.from({ length: 8 }, (_, i) => 60 - 20 * i);       // 1拍ごとに −20ms ずつ先へ行く（Bの方が速い）
+const steady = [44, 47, 45, 46, 44, 47, 46, 45];                             // +45ms 前後で止まっている（拍の頭がずれている）
 const early = [-14, -12, -13, -12, -11, -12, -13, -12];
 const aligned = [2, 1, 0, -1, 0, 1, 0, -1];
 
 const cases: Case[] = [
-  { id: 'flowing', title: '① 流れている', note: '点が一方向へ並ぶ → テンポが違う（ピッチで直す）',
+  { id: 'flowing', title: '① 流れている（Bが遅れていく）', note: '点が右へ並ぶ → Bのピッチを少し上げる',
     props: { offsetMs: 108, beatMs: BEAT_MS, history: hist(flowing), sync: false } },
-  { id: 'steady', title: '② 止まって外れている', note: '点が同じ場所に重なる → 位相がずれている（ナッジで直す）',
+  { id: 'flowing-early', title: '① 流れている（Bが先に行く）', note: '点が左へ並ぶ → Bのピッチを少し下げる',
+    props: { offsetMs: -80, beatMs: BEAT_MS, history: hist(flowingEarly), sync: false } },
+  { id: 'steady', title: '② 止まって外れている', note: '点が同じ場所に重なる → 拍の頭がずれている（ナッジで直す）',
     props: { offsetMs: 46, beatMs: BEAT_MS, history: hist(steady), sync: false } },
   { id: 'aligned', title: '③ 中央', note: 'Bの◆の中にAの●が見える → 合っている',
     props: { offsetMs: 0, beatMs: BEAT_MS, history: hist(aligned), sync: false } },
   { id: 'early', title: '先行（SYNC オン）', note: 'SYNC をオンにしても表示は消さず、印を付ける',
     props: { offsetMs: -12, beatMs: BEAT_MS, history: hist(early), sync: true } },
-  { id: 'none', title: '値がない', note: 'どちらかが止まっている、またはグリッドがない',
-    props: { offsetMs: null, beatMs: null, history: [], sync: false } },
+  { id: 'none', title: '値がない：どちらかが止まっている', note: 'noneReason: not-both-playing',
+    props: { offsetMs: null, beatMs: null, history: [], sync: false, noneReason: 'not-both-playing' } },
+  { id: 'none-b', title: '値がない：Bにグリッドがない', note: 'noneReason: b-no-grid',
+    props: { offsetMs: null, beatMs: null, history: [], sync: false, noneReason: 'b-no-grid' } },
+  { id: 'none-a', title: '値がない：Aにグリッドがない', note: 'noneReason: a-no-grid',
+    props: { offsetMs: null, beatMs: null, history: [], sync: false, noneReason: 'a-no-grid' } },
 ];
 
 const root = document.getElementById('gallery-meter');

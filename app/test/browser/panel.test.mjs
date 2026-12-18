@@ -1,4 +1,4 @@
-// U-1：gallery のパネルの節（デッキ・ミキサー・1点スライダー）をヘッドレス Chrome で開いて確かめる。
+// U-1／FIX-U：gallery のパネルの節（デッキ・ミキサー・1点スライダー）をヘッドレス Chrome で開いて確かめる。
 import assert from 'node:assert/strict';
 
 export const tests = {
@@ -27,8 +27,8 @@ export const tests = {
       });
     });
 
-    // デッキ2＋状態見本のデッキ3＋ミキサー（EQ6＋フェーダー2＋クロスフェーダー1）＋単体4＝計18本
-    assert.equal(info.length, 2 + 3 + 9 + 4, `スライダーの数 ${info.length}`);
+    // デッキ2＋状態見本のデッキ3＋ミキサー（EQ6＋フェーダー2＋クロスフェーダー1）＋狭いミキサー9＋単体4＝計27本
+    assert.equal(info.length, 2 + 3 + 9 + 9 + 4, `スライダーの数 ${info.length}`);
     const toRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`; };
     for (const s of info) {
       assert.ok(s.label, 'aria-label がある');
@@ -53,12 +53,31 @@ export const tests = {
     assert.deepEqual(chips, [['● A', 'A'], ['◆ B', 'B']]);
 
     // 画素で確かめる（疑似要素の computed style は信用できないので、描かれた結果を見る）。
-    // 単体の「ピッチ −5.20%」：トラックは2px・罫線色・つまみの左右で同じ、つまみは直径20px以上の墨色の丸
+    // 単体の「ピッチ −5.20%」：トラックは2px・トラック色（罫線色より濃い）・つまみの左右で同じ、つまみは直径20px以上の墨色の丸
     const target = await page.$('#gallery-panel input.seek[aria-label^="ピッチ −5.20%"]');
     await target.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     const box = await target.boundingBox();
     const sc = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));   // clip は文書の座標
     const b64 = await page.screenshot({ clip: { x: Math.floor(box.x + sc.x), y: Math.floor(box.y + sc.y), width: Math.ceil(box.width), height: Math.ceil(box.height) }, encoding: 'base64' });
+    // トラックの色：slider.css の --seek-track（--ink-soft と --paper の混色）。描かれる色を canvas で rgb に直して取る
+    const trackRgb = await page.evaluate(() => {
+      const wrap = document.querySelector('#gallery-panel .seek-wrap');
+      const probe = document.createElement('i');
+      probe.style.cssText = 'display:block;width:1px;height:1px;background:var(--seek-track)';
+      wrap.append(probe);
+      const bg = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const c = new OffscreenCanvas(1, 1), g = c.getContext('2d');
+      g.fillStyle = bg; g.fillRect(0, 0, 1, 1);
+      return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    });
+    const hexRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    const ratio = contrast(trackRgb, hexRgb(info[0].paper));
+    assert.ok(ratio >= 3, `トラックと背景のコントラスト ${ratio.toFixed(2)}:1（3:1 以上）`);
+    assert.ok(contrast(hexRgb(info[0].rule), hexRgb(info[0].paper)) < 2, '（参考）罫線色のままだと薄い');
+
     const px = await page.evaluate(async (b64, frac, colors) => {
       const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
       const c = new OffscreenCanvas(img.width, img.height); const g = c.getContext('2d'); g.drawImage(img, 0, 0);
@@ -66,7 +85,7 @@ export const tests = {
       const at = (x, y) => { const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
       const same = (a, b, tol = 6) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
       const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
-      const rule = rgb(colors.rule), paper = rgb(colors.paper), ink = rgb(colors.ink);
+      const rule = colors.track, paper = rgb(colors.paper), ink = rgb(colors.ink);   // rule＝トラックの色
       const cx = Math.round(10 + (W - 20) * frac);
       // 縦：つまみの中心を通る列で、墨色の連続の長さ
       let top = null, bottom = null;
@@ -82,10 +101,10 @@ export const tests = {
         coreLen: core.length, paperBand: same(at(cx, Math.round((top + bottom) / 2) - 8), paper, 12) || same(at(cx, Math.round((top + bottom) / 2) - 9), paper, 12),
         notTrackInk: same(at(cx - 60, Math.round(H / 2)), ink, 20),
       };
-    }, b64, 0.175, await page.evaluate(() => { const cs = getComputedStyle(document.documentElement); return { rule: cs.getPropertyValue('--rule').trim(), paper: cs.getPropertyValue('--paper').trim(), ink: cs.getPropertyValue('--ink').trim() }; }));
+    }, b64, 0.175, await page.evaluate((track) => { const cs = getComputedStyle(document.documentElement); return { track, paper: cs.getPropertyValue('--paper').trim(), ink: cs.getPropertyValue('--ink').trim() }; }, trackRgb));
     assert.equal(px.L.length, 2, `左のトラックの太さ ${JSON.stringify(px.L)}`);
     assert.equal(px.R.length, 2, `右のトラックの太さ ${JSON.stringify(px.R)}`);
-    assert.ok(px.L.every((r) => r.ok) && px.R.every((r) => r.ok), '左右のトラックが罫線色（塗りなし）');
+    assert.ok(px.L.every((r) => r.ok) && px.R.every((r) => r.ok), '左右のトラックが同じトラック色（塗りなし）');
     assert.deepEqual(px.L.map((r) => r.y), px.R.map((r) => r.y), '左右で同じ高さ');
     assert.ok(px.extent >= 20, `つまみの直径 ${px.extent}`);
     assert.ok(px.coreLen >= 14, `つまみの墨色の核 ${px.coreLen}`);
@@ -235,15 +254,15 @@ export const tests = {
   'ミキサー：どのスライダーも onEq／onFader／onCrossfader に届く。EQ の種類': async (ctx) => {
     const { page, errors } = await ctx.open('/gallery.html');
     await page.waitForSelector('#gallery-panel .mixer-panel');
-    const labels = await page.$$eval('#gallery-panel .mixer-panel input.seek', (els) => els.map((e) => e.getAttribute('aria-label')));
+    const labels = await page.$$eval('#gallery-panel .stage:not([data-narrow]) .mixer-panel input.seek', (els) => els.map((e) => e.getAttribute('aria-label')));
     assert.deepEqual(labels, [
       'A 高域のEQ', 'B 高域のEQ', 'A 中域のEQ', 'B 中域のEQ', 'A 低域のEQ', 'B 低域のEQ',
       'A のチャンネルフェーダー', 'B のチャンネルフェーダー', 'クロスフェーダー（左がA、右がB）',
     ]);
-    const kinds = await page.$$eval('#gallery-panel .mixer-panel [role="radio"]', (els) => els.map((e) => e.getAttribute('aria-checked')));
+    const kinds = await page.$$eval('#gallery-panel .stage:not([data-narrow]) .mixer-panel [role="radio"]', (els) => els.map((e) => e.getAttribute('aria-checked')));
     assert.deepEqual(kinds, ['true', 'false']);
     await page.click('#gallery-panel .mixer-panel [role="radio"]:last-child');
-    const kinds2 = await page.$$eval('#gallery-panel .mixer-panel [role="radio"]', (els) => els.map((e) => e.getAttribute('aria-checked')));
+    const kinds2 = await page.$$eval('#gallery-panel .stage:not([data-narrow]) .mixer-panel [role="radio"]', (els) => els.map((e) => e.getAttribute('aria-checked')));
     assert.deepEqual(kinds2, ['false', 'true']);
     // B の低域EQ：キーで動く。更新後も値が保たれる
     await page.focus('#gallery-panel .mixer-panel input[aria-label="B 低域のEQ"]');
@@ -261,6 +280,80 @@ export const tests = {
     assert.equal(await page.$eval('#gallery-panel .mixer-panel input[aria-label="B のチャンネルフェーダー"]', (i) => i.value), '0.7');
     await page.keyboard.press('Delete');
     assert.equal(await page.$eval('#gallery-panel .mixer-panel input[aria-label="B のチャンネルフェーダー"]', (i) => i.value), '1');
+    assert.deepEqual(errors, []);
+  },
+
+  'デッキ：解析中でも再生・CUE・ナッジ・ピッチを操作できる。進み具合は progress だけで出す': async (ctx) => {
+    const { page, errors } = await ctx.open('/gallery.html');
+    await page.waitForSelector('#gallery-panel .deck-panel');
+    const r = await page.evaluate(async () => {
+      const { mountDeckPanel } = await import('/src/ui/deckPanel.ts');
+      const host = document.createElement('div');
+      host.style.cssText = 'width:460px;position:fixed;right:20px;top:20px;background:#fff;z-index:9';
+      document.body.append(host);
+      const ev = [];
+      const d = mountDeckPanel(host, {
+        onFile: () => {}, onPlayPause: () => ev.push('play'), onCue: () => ev.push('cue'),
+        onNudge: (dir, down) => ev.push(`nudge${dir}${down ? 'v' : '^'}`), onPitch: (v) => ev.push(`pitch${v}`),
+        onPitchRange: () => {}, onKeylock: () => {},
+      });
+      const base = { deck: 'B', title: 'T', bpm: null, key: null, energy: null, remainingSec: 90, playing: false, pitchPct: 0, pitchRangePct: 8, keylock: false };
+      const state = () => ({
+        disabled: [host.querySelector('.btn.play'), host.querySelector('.btn.cue'), ...host.querySelectorAll('.btn.nudge'), host.querySelector('input.seek')].map((e) => e.disabled),
+        sub: host.querySelector('.deck-title .sub').textContent, subHidden: host.querySelector('.deck-title .sub').hidden,
+        remain: host.querySelector('.deck-remain .mono').textContent,
+      });
+      const out = {};
+      for (const [name, p] of [
+        ['analyzing', { status: 'analyzing', progress: 0.42 }], ['analyzingNoProgress', { status: 'analyzing' }],
+        ['readyProgress', { status: 'ready', progress: 0.5 }], ['ready', { status: 'ready' }], ['readyDone', { status: 'ready', progress: 1 }],
+        ['loading', { status: 'loading' }], ['empty', { status: 'empty' }], ['error', { status: 'error', error: 'x' }],
+      ]) { d.update({ ...base, ...p }); out[name] = state(); }
+      // 解析中に操作が届く
+      d.update({ ...base, status: 'analyzing', progress: 0.42 });
+      host.querySelector('.btn.play').click(); host.querySelector('.btn.cue').click();
+      out.ev = ev.slice();
+      host.remove();
+      return out;
+    });
+    const enabled = [false, false, false, false, false];
+    for (const k of ['analyzing', 'analyzingNoProgress', 'readyProgress', 'ready', 'readyDone']) assert.deepEqual(r[k].disabled, enabled, `${k}: 操作できる`);
+    for (const k of ['loading', 'empty', 'error']) assert.deepEqual(r[k].disabled, [true, true, true, true, true], `${k}: 操作できない`);
+    assert.equal(r.analyzing.sub, '解析中 42%');
+    assert.equal(r.analyzingNoProgress.sub, '解析中…');
+    assert.equal(r.readyProgress.sub, '解析中 50%', 'progress だけで出る');
+    assert.equal(r.ready.subHidden, true);
+    assert.equal(r.readyDone.subHidden, true, 'progress 1 なら出さない');
+    assert.equal(r.analyzing.remain, '\u22121:30', '解析中でも残り時間が出る');
+    assert.deepEqual(r.ev, ['play', 'cue']);
+    assert.deepEqual(errors, []);
+  },
+
+  '文言：ピッチ・ピッチの幅、EQ の種類（アイソレーター／狭いと帯域）': async (ctx) => {
+    const { page, errors } = await ctx.open('/gallery.html');
+    await page.waitForSelector('#gallery-panel .mixer-panel');
+    const caps = await page.$$eval('#gallery-panel .stage:not([data-states]) .deck-panel .deck-pitch .cap, #gallery-panel .stage:not([data-states]) .deck-panel .deck-opts .cap', (els) => els.map((e) => e.textContent));
+    assert.deepEqual(caps, ['ピッチ（ダブルクリックで0%に戻す）', 'ピッチの幅', 'ピッチ（ダブルクリックで0%に戻す）', 'ピッチの幅']);
+    const text = await page.$eval('#gallery-panel', (e) => e.innerText);
+    assert.ok(!/PITCH|0キー|アイソ(?!レーター)/.test(text), '古い文言が残っていない');
+    // 広いミキサー：「アイソレーター」。切れずに列に収まる。aria-label は正式名のまま
+    const read = (sel) => page.$eval(sel, (panel) => {
+      const btn = panel.querySelector('[role="radio"]');
+      const seg = btn.parentElement, col = seg.parentElement;
+      return { text: btn.innerText, aria: btn.getAttribute('aria-label'), segW: seg.getBoundingClientRect().width, colW: col.getBoundingClientRect().width, panelW: panel.getBoundingClientRect().width };
+    });
+    const wide = await read('#gallery-panel .stage:not([data-narrow]):not([data-states]) .mixer-panel');
+    assert.equal(wide.text, 'アイソレーター');
+    assert.ok(wide.aria.startsWith('アイソレーター型'));
+    assert.ok(wide.segW <= wide.colW + 0.5, `広い：seg ${wide.segW} が列 ${wide.colW} に収まる`);
+    const narrow = await read('#gallery-panel .stage[data-narrow] .mixer-panel');
+    assert.ok(narrow.panelW < 460, `狭いパネル ${narrow.panelW}`);
+    assert.equal(narrow.text, '帯域');
+    assert.ok(narrow.aria.startsWith('アイソレーター型'));
+    assert.ok(narrow.segW <= narrow.colW + 0.5, `狭い：seg ${narrow.segW} が列 ${narrow.colW} に収まる`);
+    // 狭い中でもスライダーが十分な幅をもつ
+    const minW = await page.$$eval('#gallery-panel .stage[data-narrow] input.seek', (els) => Math.min(...els.map((e) => e.getBoundingClientRect().width)));
+    assert.ok(minW >= 90, `狭いミキサーのスライダー幅 ${minW}`);
     assert.deepEqual(errors, []);
   },
 };

@@ -26,6 +26,10 @@ import { mountOffsetMeter, type OffsetHistoryPoint, type OffsetMeterProps, type 
 import { mountOverview, type OverviewPlay, type OverviewProps } from './ui/overview';
 import { mountWaveformView, type WaveformViewProps } from './ui/waveformView';
 
+/** ?test のときだけ window.__djPlays に置く、引きの区間の覗き窓（E2E 用。DebugApi には入れない） */
+declare global { interface Window { __djPlays?: () => OverviewPlayRec[] } }
+interface OverviewPlayRec { deck: DeckId; trackId: string; setStartSec: Sec; setEndSec: Sec | null; trackStartSec: Sec; rate: number }
+
 const DECKS: readonly DeckId[] = ['A', 'B'];
 /** 寄りの波形の幅（実時間の秒）。曲の中の秒では × rate（拍を合わせたら A と B の拍の間隔が画面で同じになる） */
 const WINDOW_SEC = 16;
@@ -67,24 +71,23 @@ async function boot(): Promise<DebugApi> {
   const engines: Record<DeckId, Deck> = { A: deckA, B: deckB };
   const mixer = createMixer(clock, engines, { order: 8 });
 
-  /** 読み込み中のファイルがどのデッキ向けか（解析の進み具合をデッキに出すため） */
-  const fileDeck = new WeakMap<File, DeckId>();
+  /** 解析の進み具合（デッキごと。読み込みの onProgress が書き、パネルが読む） */
   const progress: Record<DeckId, number | undefined> = { A: undefined, B: undefined };
 
   const actions = createActions({
     store, log, engines, mixer,
     audioNow: () => clock.ctx.currentTime,
     loadTrack: async (file, o) => {
-      const d = fileDeck.get(file);
+      const d = o.deck;                 // どのデッキ向けかは actions が渡す（File では引かない：同じ File を A と B に落とせる）
       const r = await loadTrack(file, clock, {
         isCurrent: o.isCurrent,
         onProgress: (p) => {
-          if (!d || !o.isCurrent()) return;
+          if (!o.isCurrent()) return;
           progress[d] = p.stage === 'analyzing' ? p.ratio : undefined;
           panelsDirty = true;
         },
       });
-      return d ? { ...r, track: distinctTrack(d, r.track) } : r;
+      return { ...r, track: distinctTrack(d, r.track) };
     },
     onError: (e, ctx) => { if (!isAbortError(e)) console.error(`[actions] ${ctx}`, e); },
   });
@@ -119,23 +122,39 @@ async function boot(): Promise<DebugApi> {
     return e.heldPositionAt(later) ?? parked;
   }
 
+  /**
+   * 再生の依頼（resume と、止める予約が表に入るのを待っているあいだ）。デッキごとに最新の1件だけが有効で、
+   * あとから来た再生・一時停止がこれを取り消す。待っているあいだは store の playing がまだ false なので、
+   * 取り消せないと、同じタスクの中のキーを3回で「止める・再生・再生」になり、再生が二重に始まる。
+   */
+  const pendingPlay: Record<DeckId, object | null> = { A: null, B: null };
+
   async function play(d: DeckId, fromSec?: Sec, at?: Sec): Promise<void> {
-    await clock.resume();
-    let from = fromSec;
-    if (from === undefined && resumeHeld[d] && !store.get().decks[d].playing) {
-      await actions.idle();                          // 止める予約が表に入るのを待つ
-      from = stoppedPosition(d) ?? undefined;
+    const token = {};
+    pendingPlay[d] = token;
+    try {
+      await clock.resume();
+      if (pendingPlay[d] !== token) return;
+      let from = fromSec;
+      if (from === undefined && resumeHeld[d] && !store.get().decks[d].playing) {
+        await actions.idle();                        // 止める予約が表に入るのを待つ
+        if (pendingPlay[d] !== token) return;
+        from = stoppedPosition(d) ?? undefined;
+      }
+      resumeHeld[d] = false;
+      actions.play(d, from, at);
+    } finally {
+      if (pendingPlay[d] === token) pendingPlay[d] = null;
     }
-    resumeHeld[d] = false;
-    actions.play(d, from, at);
   }
   function pause(d: DeckId): void {
+    pendingPlay[d] = null;                           // 待っている再生があれば取り消す
     if (!store.get().decks[d].playing) return;
     actions.setPlaying(d, false);
     resumeHeld[d] = true;
   }
   async function togglePlay(d: DeckId): Promise<void> {
-    if (store.get().decks[d].playing) pause(d);
+    if (store.get().decks[d].playing || pendingPlay[d]) pause(d);   // 再生を待っているあいだの押下は「止める」（取り消し）
     else await play(d);
   }
   async function cue(d: DeckId): Promise<void> {
@@ -150,11 +169,11 @@ async function boot(): Promise<DebugApi> {
       say(`デッキ ${d} は再生中なので読み込めません。止めてからドロップしてください`, true);
       throw new Error(`デッキ ${d} は再生中（再生中のデッキには読み込まない）`);
     }
-    await clock.resume();
-    fileDeck.set(file, d);
+    // デコードは止まった AudioContext でもできるので、resume は待たない（音を出す操作だけが待つ）。拒否されても読み込みは続ける
+    void clock.resume().catch(() => { /* 次のユーザー操作で clock が再試行する */ });
     progress[d] = undefined;
     resumeHeld[d] = false;
-    history.length = 0;
+    resetHistory();
     const r = await actions.loadFile(d, file);
     if (r === 'loaded') say(defaultHint);
     return r;
@@ -270,7 +289,7 @@ async function boot(): Promise<DebugApi> {
       deck: d, status: st.status, error: st.error,
       progress: pending ? (progress[d] ?? 0) : undefined,
       title: t ? stripExt(t.meta.fileName) : null, artist: null,
-      bpm: g ? g.bpm : (t?.tags?.tempo ?? null),
+      bpm: g ? g.bpm : null,                         // グリッドがないときは出さない（タグの tempo だけでは拍の位置が決まらない）
       key: t?.tags?.key ?? null, energy: t?.tags?.energy ?? null,
       remainingSec: remaining === null ? null : Math.round(remaining),
       playing: st.playing,
@@ -292,25 +311,42 @@ async function boot(): Promise<DebugApi> {
       const t = trackOf(s, d);
       const st = s.decks[d];
       const bpm = t ? (usableGrid(t)?.bpm ?? t.tags?.tempo ?? null) : null;
-      hBpm[d].textContent = bpm ? (bpm * st.rate).toFixed(1) : '—';
-      waveEmpty[d].textContent = st.status === 'empty' ? `デッキ ${d}：下の曲名の欄に曲をドロップ`
+      setText(hBpm[d], bpm ? (bpm * st.rate).toFixed(1) : '—');
+      // 解析中は analysisPending、終わったのに analysis がなければ失敗（Worker の失敗・中止は null で終わる）
+      setText(waveEmpty[d], st.status === 'empty' ? `デッキ ${d}：下の曲名の欄に曲をドロップ`
         : st.status === 'loading' ? '読み込み中…'
-        : st.status === 'error' ? '' : (t && !t.analysis ? '波形を解析中…' : '');
+        : st.status === 'error' || !t || t.analysis ? ''
+        : actions.analysisPending(d) ? '波形を解析中…' : '波形を作れませんでした');
     }
   }
+  /** 変わったときだけ書く（textContent への代入は、同じ文字でも子ノードを作り直す） */
+  function setText(el: HTMLElement, text: string): void {
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // ずれの履歴（描くのは下の「ずれと履歴」の節。再生・CUE・停止・読み込みで捨てるので、引きの節より前に置く）
+
+  const history: OffsetHistoryPoint[] = [];
+  let lastBeat: number | null = null;
+  /** 履歴を空にする。いまの再生とは別の再生の点が残ると、メーターに前の再生のずれが混ざる */
+  function resetHistory(): void { history.length = 0; lastBeat = null; }
 
   // ---------------------------------------------------------------------------------------------
   // 引き：セットの記録（play／stop／cue／load）から曲の区間を作る
 
-  interface PlayRec { deck: DeckId; trackId: string; setStartSec: Sec; setEndSec: Sec | null; trackStartSec: Sec; rate: number }
+  type PlayRec = OverviewPlayRec;
   const plays: PlayRec[] = [];
   const openPlay: Record<DeckId, PlayRec | null> = { A: null, B: null };
   let evIndex = 0;
+  /** setlog が連続操作を1つのイベントにまとめる幅（秒）。この幅の中の速度の変化は、同じイベントの上書きとして扱う */
+  const MERGE_WINDOW_SEC = 1 / 30;
   function syncPlays(s: AppState): void {
     const ev = s.set.events;
     for (; evIndex < ev.length; evIndex++) {
       const e = ev[evIndex]!;
       const d = e.deck;
+      if (e.type === 'play' || e.type === 'cue' || e.type === 'stop' || e.type === 'load') resetHistory();   // どちらのデッキでも
       if (!d) continue;
       const close = () => { const o = openPlay[d]; if (o) { o.setEndSec = e.t; openPlay[d] = null; } };
       const start = (pos: Sec) => {
@@ -329,6 +365,23 @@ async function boot(): Promise<DebugApi> {
         const pos = o.trackStartSec + (e.t - o.setStartSec) * o.rate;
         close(); start(pos);
       }
+    }
+    // イベントに出ない変化（setlog が連続操作を上書きでまとめた値、開始の失敗による playing の取り消し）を、いまの状態に合わせる
+    const now = log.elapsed();
+    for (const d of DECKS) {
+      const o = openPlay[d];
+      if (!o) continue;
+      if (!s.decks[d].playing) {                      // 再生の開始に失敗して、play イベントのあと stop なしで止まった
+        o.setEndSec = now; openPlay[d] = null;
+        continue;
+      }
+      const rate = s.decks[d].rate;
+      if (o.rate === rate) continue;
+      if (now - o.setStartSec < MERGE_WINDOW_SEC) { o.rate = rate; continue; }   // 切ったばかり：同じイベントの上書き。区間は増やさない
+      const pos = o.trackStartSec + (now - o.setStartSec) * o.rate;               // 速度の変わった時点で切る
+      o.setEndSec = now; openPlay[d] = null;
+      const rec: PlayRec = { deck: d, trackId: o.trackId, setStartSec: now, setEndSec: null, trackStartSec: pos, rate };
+      plays.push(rec); openPlay[d] = rec;
     }
   }
   function overviewProps(s: AppState, nowSec: Sec): OverviewProps {
@@ -352,9 +405,6 @@ async function boot(): Promise<DebugApi> {
   // ---------------------------------------------------------------------------------------------
   // ずれと履歴（outputNow の軸）
 
-  const history: OffsetHistoryPoint[] = [];
-  let lastBeat: number | null = null;
-
   interface OffsetNow { ms: Ms | null; reason?: OffsetNoneReason; beatMs: Ms | null; posA: Sec | null; gA: Grid | null }
   function offsetAt(s: AppState, t: Sec): OffsetNow {
     const tA = trackOf(s, 'A'), tB = trackOf(s, 'B');
@@ -375,6 +425,8 @@ async function boot(): Promise<DebugApi> {
     if (o.ms === null || o.posA === null || !o.gA) { lastBeat = null; return o; }
     const k = Math.floor(beatPhase(o.gA, o.posA) + 1e-6);
     if (k !== lastBeat) {
+      // 前の点から続いていない（測れない時間があった、A が飛んだ・頭に戻った）なら、前の点を捨ててから足す
+      if (lastBeat === null || k !== lastBeat + 1) history.length = 0;
       lastBeat = k;
       history.push({ beat: k, ms: o.ms });
       if (history.length > HISTORY_KEEP) history.splice(0, history.length - HISTORY_KEEP);
@@ -386,6 +438,7 @@ async function boot(): Promise<DebugApi> {
   // 毎フレーム
 
   const perf: FramePerf = { frames: [], draws: [], works: [] };
+  const waveKey: Record<DeckId, { analysis: unknown; grid: Grid | null; pos: Sec; win: number } | null> = { A: null, B: null };
   let lastFrameAt = 0;
   let lastOverviewAt = -Infinity;
   let lastHeaderSec = -1;
@@ -418,6 +471,11 @@ async function boot(): Promise<DebugApi> {
       const g = usableGrid(tr);
       const p = pos[d] ?? 0;
       const win = WINDOW_SEC * s.decks[d].rate;
+      // 描く材料（曲の解析結果・グリッド・位置・幅）が前のフレームと同じなら描き直さない（止まっているあいだ）。
+      // 読み込み（グリッド）・CUE や再生（位置）・解析の到着（analysis）・ピッチ（幅）のどれでも材料が変わるので、そのとき描く
+      const wk = waveKey[d], an = tr?.analysis ?? null;
+      if (wk && wk.analysis === an && wk.grid === g && wk.pos === p && wk.win === win) continue;
+      waveKey[d] = { analysis: an, grid: g, pos: p, win };
       waves[d].update({
         waveform: tr?.analysis?.waveform ?? null,
         positionSec: p, windowSec: win,
@@ -478,9 +536,9 @@ async function boot(): Promise<DebugApi> {
     else {
       const st = store.get().decks[d];
       if (st.status !== 'ready') return;
+      // いまの値から、ちょうど ±0.01%（Shift で ±0.1%）。0.01% の刻みに丸めない（刻みにそろっていない値からの最初の1歩が不ぞろいになる）
       const step = (e.shiftKey ? 10 : 1) * KEY_PITCH_STEP * (op === 'pitch-' ? -1 : 1);
-      const pct = Math.round(((st.rate - 1) * 100 + step) * 100) / 100;
-      actions.setPitch(d, 1 + pct / 100);
+      actions.setPitch(d, Math.round((st.rate + step / 100) * 1e9) / 1e9);      // 1e-9 に丸めるのは浮動小数の誤差の掃除だけ
     }
   });
   const releaseNudge = (d: DeckId) => { if (keyNudge[d]) { keyNudge[d] = null; actions.nudgeEnd(d); } };
@@ -489,7 +547,10 @@ async function boot(): Promise<DebugApi> {
 
   // ---------------------------------------------------------------------------------------------
   // E2E の接点（?test のときだけ window.__dj に置かれる。置くのはファイルの末尾）
-  if (isTestMode()) installPerf(perf);
+  if (isTestMode()) {
+    installPerf(perf);
+    window.__djPlays = () => plays.map((p) => ({ ...p }));
+  }
   return {
     ready: Promise.resolve(),
     state: () => store.get(),

@@ -13,5 +13,5 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "test/unit", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "test/unit", "test/support/single-entry.ts", "vite.config.ts", "vite.single.config.ts", "vitest.config.ts"]
 }

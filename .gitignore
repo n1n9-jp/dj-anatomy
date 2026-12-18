@@ -24,3 +24,7 @@ app/coverage/
 
 # ノートPCでの負荷確認ページ（単一HTML）の成果物はコミットする
 !spikes/laptop-check/dist/
+
+# app/ の渡す形（P-1：npm run build:single の成果物 app/dist-single/dj-anatomy.html）はコミットする。
+# 上の dist/ は dist-single/ には当たらないが、あとから dist-* を除外する規則が入っても外れないよう、明示しておく
+!app/dist-single/

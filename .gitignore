@@ -16,3 +16,8 @@ __pycache__/
 
 # 聴き比べページ（単一HTML）の成果物はコミットする
 !spikes/listen/dist/
+
+# app/（本実装）：スクリーンショット、tsc のキャッシュ、カバレッジ（dist/ と node_modules/ は上で除外済み）
+app/test/shots/
+*.tsbuildinfo
+app/coverage/

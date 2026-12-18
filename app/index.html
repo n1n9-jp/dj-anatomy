@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dj-anatomy</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/ui/tokens.css">
+  <!-- 画面の枠（設計書 3.1）。中身は I-1 が各 ui/*.ts の mountX で埋める。F0 では領域の名前だけ置いてある。 -->
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 14px; }
+    #app {
+      height: 100vh; min-height: 800px; min-width: 1280px;
+      display: grid;
+      grid-template-columns: 1fr minmax(380px, 1.1fr) 1fr;
+      grid-template-rows: var(--h-header) var(--h-overview) 1fr var(--h-decks) var(--h-hint);
+      grid-template-areas:
+        "header  header  header"
+        "overview overview overview"
+        "zoom    zoom    zoom"
+        "deckA   mixer   deckB"
+        "hint    hint    hint";
+    }
+    [data-region] { position: relative; border-bottom: 1px solid var(--rule); min-width: 0; min-height: 0; overflow: hidden; }
+    [data-region="deckA"], [data-region="mixer"] { border-right: 1px solid var(--rule); }
+    [data-region="header"] { grid-area: header; }
+    [data-region="overview"] { grid-area: overview; }
+    [data-region="zoom"] { grid-area: zoom; }
+    [data-region="deckA"] { grid-area: deckA; }
+    [data-region="mixer"] { grid-area: mixer; }
+    [data-region="deckB"] { grid-area: deckB; }
+    [data-region="hint"] { grid-area: hint; border-bottom: 0; }
+    .region-label { position: absolute; top: 6px; left: 10px; font: 12px var(--font-mono); color: var(--ink-soft); }
+    [data-region="deckA"] .region-label { color: var(--deck-a); }
+    [data-region="deckB"] .region-label { color: var(--deck-b-text); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header data-region="header"><span class="region-label">header：dj-anatomy ─ Set 01</span></header>
+    <section data-region="overview"><span class="region-label">overview：引き（セット全体）</span></section>
+    <section data-region="zoom"><span class="region-label">zoom：寄り（重なっている部分の拡大）</span></section>
+    <section data-region="deckA"><span class="region-label">deckA：デッキ A</span></section>
+    <section data-region="mixer"><span class="region-label">mixer：ミキサー＋ずれ表示</span></section>
+    <section data-region="deckB"><span class="region-label">deckB：デッキ B</span></section>
+    <footer data-region="hint"><span class="region-label">hint：いま聞くこと</span></footer>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

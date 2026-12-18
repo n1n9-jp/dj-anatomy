@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dj-anatomy gallery</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/ui/tokens.css">
+  <style>
+    body { margin: 0; padding: 24px 32px; background: var(--paper); color: var(--ink); font-family: var(--font-sans); }
+    h1 { font: italic 600 22px var(--font-serif); margin: 0 0 24px; }
+    h2 { font: 600 14px var(--font-mono); margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+    section[data-gallery] { margin-bottom: 40px; }
+  </style>
+</head>
+<body>
+  <h1>gallery：部品を単体で並べる確認ページ（スクリーンショット用）</h1>
+  <!-- 節ごとに担当が決まっている。自分の節の中と、対応する src/gallery/*.ts だけを触る。 -->
+  <section data-gallery="panel">
+    <h2>パネル</h2>
+    <div id="gallery-panel"></div>
+    <script type="module" src="/src/gallery/panel.ts"></script>
+  </section>
+  <section data-gallery="waveform">
+    <h2>波形</h2>
+    <div id="gallery-waveform"></div>
+    <script type="module" src="/src/gallery/waveform.ts"></script>
+  </section>
+  <section data-gallery="meter">
+    <h2>メーター</h2>
+    <div id="gallery-meter"></div>
+    <script type="module" src="/src/gallery/meter.ts"></script>
+  </section>
+</body>
+</html>

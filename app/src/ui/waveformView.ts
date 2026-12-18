@@ -1,5 +1,6 @@
 // 波形（Canvas）。3帯域（低・中・高）を3色で描き、再生位置を中央に固定して波形を流す。
 // 再生済み（中央より左）は濃く、未再生（右）は薄く。小節線（1／8／16／32）、波形の下にずれの区間の帯。
+// 再生位置が off の区間にあるときだけ、波形の下に「この区間はグリッドと音がずれています（約 +120ms）」を出す（W-2 の結線）。
 // ui は store に触らない。呼び出し側（I-1）が rAF ごとに update(props) を呼ぶ。
 // 設計書 3.1・3.3（タイムライン）・3.4、計画 U-2。
 import type { DriftSegment, Sec, Waveform } from '../types';
@@ -66,18 +67,44 @@ export function secToX(sec: Sec, positionSec: Sec, windowSec: number, widthCss: 
   return widthCss / 2 + ((sec - positionSec) * widthCss) / windowSec;
 }
 
+/** 拍の番号（小数可）→ 秒。範囲外の添字は、端の拍の間隔で外挿する。beats が2つ未満なら NaN */
+function beatTimeAt(beats: ArrayLike<number>, i: number): number {
+  const n = beats.length;
+  if (n < 2) return NaN;
+  if (i < 0) return beats[0] + i * (beats[1] - beats[0]);
+  if (i > n - 1) return beats[n - 1] + (i - (n - 1)) * (beats[n - 1] - beats[n - 2]);
+  const f = Math.floor(i); const r = i - f;
+  return r === 0 ? beats[f] : beats[f] + r * (beats[Math.min(f + 1, n - 1)] - beats[f]);
+}
+
 /** DriftSegment（拍の番号）→ 秒の区間。範囲外の添字は、端の拍の間隔で外挿する。beats が足りなければ null */
 export function driftSegmentToSec(seg: DriftSegment, beats: ArrayLike<number>): { from: Sec; to: Sec } | null {
-  const n = beats.length;
-  if (n < 2) return null;
-  const at = (i: number): number => {
-    if (i < 0) return beats[0] + i * (beats[1] - beats[0]);
-    if (i > n - 1) return beats[n - 1] + (i - (n - 1)) * (beats[n - 1] - beats[n - 2]);
-    const f = Math.floor(i); const r = i - f;
-    return r === 0 ? beats[f] : beats[f] + r * (beats[Math.min(f + 1, n - 1)] - beats[f]);
-  };
-  const from = at(seg.fromBeat), to = at(seg.toBeat);
+  if (beats.length < 2) return null;
+  const from = beatTimeAt(beats, seg.fromBeat), to = beatTimeAt(beats, seg.toBeat);
   return to > from ? { from, to } : null;
+}
+
+/**
+ * 再生位置（秒）がある区間を返す（区間は [from, to)。帯と同じ beats の対応で数える）。どの区間にもなければ null。
+ * 毎フレーム呼ぶので、オブジェクトを作らず、区間の数（6分の曲で約50）だけ回る。
+ */
+export function driftSegmentAt(drift: readonly DriftSegment[] | null | undefined, beats: ArrayLike<number> | null | undefined, sec: Sec): DriftSegment | null {
+  if (!drift || !beats || beats.length < 2) return null;
+  for (let i = 0; i < drift.length; i++) {
+    const seg = drift[i];
+    const from = beatTimeAt(beats, seg.fromBeat), to = beatTimeAt(beats, seg.toBeat);
+    if (to > from && sec >= from && sec < to) return seg;
+  }
+  return null;
+}
+
+/** 「この区間はグリッドと音がずれています」の本文。ずれ（ms）は符号つきで丸める（正＝音がグリッドより遅い）。1拍を超えることがあるので「約」を付ける（docs/specs/drift.md） */
+export const DRIFT_MESSAGE = 'この区間はグリッドと音がずれています';
+export function driftMessageText(seg: DriftSegment | null): string {
+  if (!seg || seg.status !== 'off') return '';
+  if (seg.offsetMs === null || !Number.isFinite(seg.offsetMs)) return DRIFT_MESSAGE;
+  const abs = Math.round(Math.abs(seg.offsetMs));          // 符号と分けて丸める（−554.5 が −554 にならないように）
+  return `${DRIFT_MESSAGE}（約 ${abs === 0 ? '' : seg.offsetMs > 0 ? '+' : '−'}${abs}ms）`;
 }
 
 // ---- 色 ----
@@ -125,6 +152,17 @@ export function mountWaveformView(el: HTMLElement, callbacks: WaveformViewCallba
   el.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas が使えません');
+  // ずれのメッセージ（DOM。再生位置が off の区間にあるときだけ文字を入れる）。波形の下の帯のすぐ上、左下に置く
+  const note = document.createElement('div');
+  note.className = 'wave-drift-note';
+  note.setAttribute('role', 'status');
+  note.style.cssText = `position:absolute;left:8px;bottom:${DRIFT_BAND_H + DRIFT_GAP + 2}px;z-index:1;padding:1px 7px;border-radius:9px;`
+    + 'font:600 12px var(--font-sans, sans-serif);color:var(--drift-off, #B3261E);pointer-events:none;'
+    + 'background:color-mix(in srgb, var(--paper, #F3EEE4) 90%, transparent);border:1px solid var(--drift-off, #B3261E)';
+  note.hidden = true;
+  el.appendChild(note);
+  let noteText = '';
+  let bandState = '';
 
   // 区間ごとの作業用の配列（毎フレームの確保を避ける）
   const scratch = {
@@ -166,6 +204,14 @@ export function mountWaveformView(el: HTMLElement, callbacks: WaveformViewCallba
     return p;
   }
 
+  /** 文字が変わったときだけ DOM に触る（毎フレームの描画に DOM の更新を持ち込まない） */
+  function setNote(text: string): void {
+    if (text === noteText) return;
+    noteText = text;
+    note.textContent = text;
+    note.hidden = text === '';
+  }
+
   function draw(): void {
     if (destroyed || !ctx) return;
     const dpr = window.devicePixelRatio || 1;
@@ -174,9 +220,12 @@ export function mountWaveformView(el: HTMLElement, callbacks: WaveformViewCallba
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const p = props;
-    if (!p || !(p.windowSec > 0)) return;
+    if (!p || !(p.windowSec > 0)) { setNote(''); return; }
     const label = p.label ?? '波形';
     if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label);
+    setNote(driftMessageText(driftSegmentAt(p.drift, p.beats, p.positionSec)));
+    const band = p.drift ? 'shown' : 'none';              // 帯を出しているか（解析中・判定なしは none）。試験と見た目の確認用
+    if (bandState !== band) { bandState = band; canvas.dataset.driftBand = band; }
 
     // 以降はすべてデバイス画素で計算する（高DPI・小数のdprでも継ぎ目が出ない）
     const cx = Math.round(W / 2);
@@ -314,7 +363,7 @@ export function mountWaveformView(el: HTMLElement, callbacks: WaveformViewCallba
   return {
     update(next) { props = next; draw(); },
     destroy() {
-      destroyed = true; ro.disconnect(); canvas.remove();
+      destroyed = true; ro.disconnect(); canvas.remove(); note.remove();
     },
   };
 }

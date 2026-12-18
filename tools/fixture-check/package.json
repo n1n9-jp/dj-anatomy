@@ -1,0 +1,12 @@
+{
+  "name": "dj-anatomy-fixture-check",
+  "private": true,
+  "type": "module",
+  "description": "dj-anatomy FX: 合成曲（tools/make-fixture.mjs）の検証。ヘッドレス Chrome でデコードしてクリックの立ち上がりを測る",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

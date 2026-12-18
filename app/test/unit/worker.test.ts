@@ -74,7 +74,7 @@ describe('handleAnalyze', () => {
     if (last.type !== 'result') throw new Error();
     expect(last.analysis.drift).toBeNull();
     expect(last.analysis.waveform.mid.length).toBe(600);
-    expect(last.analysis.bars.map((b) => b.bar)).toEqual([1, 2, 3]);
+    expect(last.analysis.bars.map((b) => b.bar)).toEqual([0, 1, 2]);
     expect(warns).toHaveLength(1);
     expect(warns[0]).toContain('boom'); expect(warns[0]).toContain('t1');
     // Error でない値を投げても同じ

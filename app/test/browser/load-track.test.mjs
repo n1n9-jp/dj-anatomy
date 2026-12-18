@@ -147,14 +147,14 @@ export const tests = {
     // Worker に送った拍は Grid.beats と同じ配列（MIK の生の beats ではない）
     assert.deepEqual(r.sentBeats, s.grid.beats);
     assert.equal(r.sentDownbeat, s.grid.downbeatIndex);
-    // analysis：Worker の結果（drift は W-1 の現状どおり null）
+    // analysis：Worker の結果（drift は W-2b で結線済み）
     assert.match(s.analysis.analyzer, /^.+\/\d+$/);
     assert.ok(Array.isArray(s.analysis.drift) && s.analysis.drift.length > 0, 'drift は区間の配列');
     assert.ok(s.analysis.drift.every((d) => d.status !== 'off'), 'グリッドどおりの曲に off の区間がない');
     assert.equal(s.analysis.pps, 100);
     assert.deepEqual(s.analysis.wfLen, [6000, 6000, 6000]);
     assert.ok(s.analysis.bars >= 30, `bars ${s.analysis.bars}`);
-    assert.equal(s.analysis.bar1.bar, 1);
+    assert.equal(s.analysis.bar1.bar, 0, '小節番号は内部で0始まり（表示で+1）');
     // buffer は生きている（デッキが転送する前）
     assert.equal(s.buf.channels, 2);
     assert.equal(s.buf.sampleRate, 48000);

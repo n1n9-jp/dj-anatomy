@@ -88,8 +88,21 @@ export interface Actions {
   /** ナッジ。dir=-1 遅く／1 速く。押している間だけ。再生中のみ。 */
   nudgeStart(deck: DeckId, dir: -1 | 1): void;
   nudgeEnd(deck: DeckId): void;
-  /** rate は 1.0＝0%。ピッチ幅の範囲に丸める。すぐ反映（at なし）。 */
-  setPitch(deck: DeckId, rate: number): void;
+  /**
+   * rate は 1.0＝0%。ピッチ幅の範囲に丸める。opts.at なし＝すぐ反映（つまみ）。
+   * opts.at（ctx 時刻）＝その時刻に予約（自動合わせで、基準と相手の速さを同じ時刻に変える。エンジンが now+LEAD_CHANGE 以上に遅らせる）。
+   */
+  setPitch(deck: DeckId, rate: number, opts?: { at?: Sec }): void;
+  /**
+   * 予約しただけでまだ鳴っていない再生（自動合わせの「小節の頭で入る」待ち）を取り消す。止めて、待機位置を parkAt にする。
+   * stop イベントの値も parkAt（鳴っていないので、止まった位置＝始める前の位置）。
+   */
+  cancelPlay(deck: DeckId, parkAt: Sec): void;
+  /**
+   * 予約しただけでまだ鳴っていない再生の、開始の時刻と位置を入れ替える（自動合わせの待ちのあいだに基準の速さが変わったとき）。
+   * エンジンの先の予約をいったん止めてから、新しい時刻に予約し直す（後ろへずらしても古い予約が残らない）。イベントは記録しない。
+   */
+  reschedulePlay(deck: DeckId, fromSec: Sec, atCtx: Sec): void;
   /** 幅を狭めて今の rate が範囲外なら、範囲内に丸める。 */
   setPitchRange(deck: DeckId, pct: 8 | 16): void;
   setKeylock(deck: DeckId, on: boolean): void;
@@ -359,13 +372,30 @@ export function createActions(deps: ActionDeps): Actions {
     },
     nudgeEnd(d) { endNudge(d); },
 
-    setPitch(d, rate) {
+    setPitch(d, rate, opts) {
       if (!Number.isFinite(rate)) return;
       const range = deckOf(d).pitchRangePct / 100;
       const r = clamp(rate, 1 - range, 1 + range);
       if (r === deckOf(d).rate) return;
       if (!commit({ type: 'pitch', deck: d, value: r }, (s) => patchDeck(s, d, { rate: r }))) return;
-      void fire(`setRate ${d}`, () => engines[d].setRate(effectiveRate(d)));
+      const at = opts?.at;
+      void fire(`setRate ${d}`, () => engines[d].setRate(effectiveRate(d), at !== undefined && Number.isFinite(at) ? { at } : undefined));
+    },
+
+    cancelPlay(d, parkAt) {
+      const st = deckOf(d);
+      if (st.status !== 'ready' || !st.playing || !Number.isFinite(parkAt)) return;
+      stopDeck(d, parkAt, parkAt);
+    },
+
+    reschedulePlay(d, fromSec, atCtx) {
+      const st = deckOf(d);
+      if (st.status !== 'ready' || !st.playing || !Number.isFinite(fromSec) || !Number.isFinite(atCtx)) return;
+      const eng = engines[d];
+      const from = Math.max(0, fromSec);
+      park(d, from);
+      void fire(`stop ${d}`, () => eng.stop(eng.stopTimeFor(deps.audioNow())));
+      void fire(`start ${d}`, () => eng.start(from, atCtx));
     },
 
     setPitchRange(d, pct) {

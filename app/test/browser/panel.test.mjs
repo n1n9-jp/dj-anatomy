@@ -27,8 +27,8 @@ export const tests = {
       });
     });
 
-    // デッキ2＋状態見本のデッキ3＋ミキサー（EQ6＋フェーダー2＋クロスフェーダー1）＋狭いミキサー9＋単体4＝計27本
-    assert.equal(info.length, 2 + 3 + 9 + 9 + 4, `スライダーの数 ${info.length}`);
+    // デッキ2＋状態見本のデッキ3＋ミキサー（EQ6＋フェーダー2＋クロスフェーダー1）＋狭いミキサー9＋単体4＋自動合わせの見本3＝計30本
+    assert.equal(info.length, 2 + 3 + 9 + 9 + 4 + 3, `スライダーの数 ${info.length}`);
     const toRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`; };
     for (const s of info) {
       assert.ok(s.label, 'aria-label がある');
@@ -46,10 +46,10 @@ export const tests = {
       assert.ok(Math.abs(s.tickCx - expectX) < 0.6, `${s.label}: 目盛りのx ${s.tickCx} ≠ ${expectX}`);
     }
     // ピッチの見出し・書式（B は +1.6%、BPM 124.0 → 126.0）
-    const readouts = await page.$$eval('#gallery-panel .stage:not([data-states]) .deck-panel .readout', (els) => els.map((e) => e.textContent));
+    const readouts = await page.$$eval('#gallery-panel .stage:not([data-states]):not([data-sync]) .deck-panel .readout', (els) => els.map((e) => e.textContent));
     assert.deepEqual(readouts, ['0.0% → 124.0 BPM', '+1.6% → 126.0 BPM']);
     // A・B は色と文字の両方
-    const chips = await page.$$eval('#gallery-panel .stage:not([data-states]) .deck-panel .deck-chip', (els) => els.map((e) => [e.textContent, e.dataset.deck]));
+    const chips = await page.$$eval('#gallery-panel .stage:not([data-states]):not([data-sync]) .deck-panel .deck-chip', (els) => els.map((e) => [e.textContent, e.dataset.deck]));
     assert.deepEqual(chips, [['● A', 'A'], ['◆ B', 'B']]);
 
     // 画素で確かめる（疑似要素の computed style は信用できないので、描かれた結果を見る）。
@@ -329,10 +329,78 @@ export const tests = {
     assert.deepEqual(errors, []);
   },
 
+  'デッキ（SY-1）：自動合わせの待ち・自動のピッチ・手動の答え。切り替え': async (ctx) => {
+    const { page, errors } = await ctx.open('/gallery.html', { viewport: { width: 1280, height: 800 } });
+    await page.waitForSelector('#gallery-panel [data-sync] .deck-panel');
+    const r = await page.evaluate(async () => {
+      const { mountDeckPanel } = await import('/src/ui/deckPanel.ts');
+      const host = document.createElement('div');
+      host.style.cssText = 'width:400px;position:fixed;right:20px;top:20px;background:#fff;z-index:9';
+      document.body.append(host);
+      const ev = [];
+      const d = mountDeckPanel(host, {
+        onFile: () => {}, onPlayPause: () => ev.push('play'), onCue: () => {},
+        onNudge: (dir, down) => ev.push(`nudge${dir}${down ? 'v' : '^'}`), onPitch: (v) => ev.push(`pitch${v}`),
+        onPitchRange: () => {}, onKeylock: () => {},
+      });
+      const base = { deck: 'B', status: 'ready', title: 'T', bpm: 126, key: null, energy: null, remainingSec: 90, playing: true, pitchPct: 1.5873, pitchRangePct: 8, keylock: false };
+      const q = (s) => host.querySelector(s);
+      const look = () => ({
+        play: q('.btn.play').textContent, waiting: q('.btn.play').classList.contains('is-waiting'), pressed: q('.btn.play').getAttribute('aria-pressed'),
+        playDisabled: q('.btn.play').disabled, nudge: [...host.querySelectorAll('.btn.nudge')].map((b) => b.disabled), seek: q('input.seek').disabled,
+        readout: q('.readout').textContent, sliderOpacity: getComputedStyle(q('.pitch-slider')).opacity, answer: q('.deck-answer').hidden ? null : q('.deck-answer').textContent,
+        clipped: [...host.querySelectorAll('.btn.play .wait-1, .btn.play .wait-2')].some((e) => e.scrollWidth > e.clientWidth + 1),
+        rowOverflow: q('.deck-pitch .row').scrollWidth > q('.deck-pitch .row').clientWidth + 1,
+        transportOverflow: q('.deck-transport').scrollWidth > q('.deck-transport').clientWidth + 1,
+      });
+      const out = {};
+      d.update({ ...base, waiting: { line1: 'A の 17小節目の頭で入ります', line2: 'あと 3拍・押すと取り消し' }, auto: '自動 +1.59%（126 → 128 BPM）' });
+      out.waiting = look();
+      q('.btn.play').click();
+      d.update({ ...base, auto: '自動 +1.59%（126 → 128 BPM）' });
+      out.auto = look();
+      d.update({ ...base, playing: false, pitchPct: 0, answer: '答え：ピッチ +1.59%（126 → 128 BPM）、A の 17小節目の頭で入れる' });
+      out.manual = look();
+      out.ev = ev.slice();
+      host.remove();
+      const sw = [...document.querySelectorAll('#gallery-panel .sync-switch')].map((e) => ({
+        auto: e.querySelector('[data-mode="auto"]').getAttribute('aria-checked'), manual: e.querySelector('[data-mode="manual"]').getAttribute('aria-checked'),
+        answerShown: !e.querySelector('.answer-toggle').closest('[hidden]'), answer: e.querySelector('.answer-toggle').textContent,
+      }));
+      return { ...out, sw };
+    });
+    assert.equal(r.waiting.waiting, true);
+    assert.equal(r.waiting.play, 'A の 17小節目の頭で入りますあと 3拍・押すと取り消し');
+    assert.equal(r.waiting.pressed, 'false', '待っているあいだは「再生中」の見た目にしない');
+    assert.equal(r.waiting.playDisabled, false, '待っているあいだも押せる（取り消し）');
+    assert.equal(r.waiting.transportOverflow, false, '待ちのボタンで操作の列があふれる');
+    assert.equal(r.waiting.clipped, false, '待ちの文が切れている（400px のパネル）');
+    assert.deepEqual(r.ev, ['play']);
+    assert.equal(r.auto.waiting, false);
+    assert.equal(r.auto.readout, '自動 +1.59%（126 → 128 BPM）');
+    assert.deepEqual(r.auto.nudge, [true, true], '自動の間、ナッジは触れない');
+    assert.equal(r.auto.seek, true, '自動の間、ピッチのスライダーは触れない');
+    assert.ok(Number(r.auto.sliderOpacity) < 0.5, `自動の間、スライダーが薄くない（${r.auto.sliderOpacity}）`);
+    assert.equal(r.auto.rowOverflow, false, '自動のピッチの文があふれる（400px）');
+    assert.equal(r.auto.answer, null);
+    assert.equal(r.manual.readout, '0.0% → 126.0 BPM');
+    assert.deepEqual(r.manual.nudge, [false, false]);
+    assert.equal(r.manual.seek, false);
+    assert.equal(r.manual.answer, '答え：ピッチ +1.59%（126 → 128 BPM）、A の 17小節目の頭で入れる');
+    assert.deepEqual(r.sw, [
+      { auto: 'true', manual: 'false', answerShown: false, answer: '答え：表示' },
+      { auto: 'false', manual: 'true', answerShown: true, answer: '答え：表示' },
+    ]);
+    await page.click('#gallery-panel .sync-switch [data-mode="manual"]');
+    assert.equal(await page.$eval('#gallery-panel .sync-switch', (e) => e.querySelector('[data-mode="manual"]').getAttribute('aria-checked')), 'true');
+    await ctx.saveShot?.(page, 'panel-sync');
+    assert.deepEqual(errors, []);
+  },
+
   '文言：ピッチ・ピッチの幅、EQ の種類（アイソレーター／狭いと帯域）': async (ctx) => {
     const { page, errors } = await ctx.open('/gallery.html');
     await page.waitForSelector('#gallery-panel .mixer-panel');
-    const caps = await page.$$eval('#gallery-panel .stage:not([data-states]) .deck-panel .deck-pitch .cap, #gallery-panel .stage:not([data-states]) .deck-panel .deck-opts .cap', (els) => els.map((e) => e.textContent));
+    const caps = await page.$$eval('#gallery-panel .stage:not([data-states]):not([data-sync]) .deck-panel .deck-pitch .cap, #gallery-panel .stage:not([data-states]):not([data-sync]) .deck-panel .deck-opts .cap', (els) => els.map((e) => e.textContent));
     assert.deepEqual(caps, ['ピッチ（ダブルクリックで0%に戻す）', 'ピッチの幅', 'ピッチ（ダブルクリックで0%に戻す）', 'ピッチの幅']);
     const text = await page.$eval('#gallery-panel', (e) => e.innerText);
     assert.ok(!/PITCH|0キー|アイソ(?!レーター)/.test(text), '古い文言が残っていない');

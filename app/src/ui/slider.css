@@ -121,3 +121,32 @@
 .ico { display: inline-block; vertical-align: -1px; margin-right: 6px; }
 .ico-play { width: 0; height: 0; border-left: 10px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
 .ico-pause { width: 11px; height: 12px; border-left: 4px solid currentColor; border-right: 4px solid currentColor; }
+/* 自動合わせの待ち（設計書 3.7）：砂時計の代わりに、輪郭だけの丸（色に頼らず形と文で示す） */
+.ico-wait { width: 10px; height: 10px; border: 2px solid currentColor; border-radius: 50%; flex: none; }
+
+/* ---------- 自動合わせ ---------- */
+/* 待っているあいだの再生ボタン：2行（どの小節の頭で入るか／残りの拍）。押すと取り消し */
+.btn.play.is-waiting {
+  display: inline-flex; align-items: center; gap: 0; min-width: 112px; flex: 0 1 auto; padding: 0 10px; text-align: left;
+  border-style: dashed; border-color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.btn.play.is-waiting .wait-lines { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.btn.play.is-waiting .wait-1 { font: 600 12px var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn.play.is-waiting .wait-2 { font: 11px var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
+/* 待っているあいだはまだ鳴っていないので、ナッジは使わない：その場所を待ちの文に譲る（ボタンが2行の文を切らずに出せる幅） */
+.deck-transport.is-waiting .nudge-cap, .deck-transport.is-waiting .btn.nudge { display: none; }
+/* 自動がピッチを決めているあいだ：スライダーとナッジは薄く、触れない（値の欄は濃いまま「自動 +1.59%…」） */
+.deck-pitch.is-auto .pitch-slider { opacity: .35; pointer-events: none; }
+.deck-pitch.is-auto .readout { color: var(--ink); }
+.deck-pitch.is-auto .cap { opacity: .5; }
+.deck-transport.is-auto .btn.nudge, .deck-transport.is-auto .nudge-cap { opacity: .35; }
+/* 手動のときの答え：薄く、ピッチの欄のすぐ下 */
+.deck-answer { font: 11px var(--font-mono); color: var(--ink-soft); opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+
+/* ---------- 合わせ方の切り替え（ヘッダ。ui/syncSwitch.ts）---------- */
+.sync-switch { display: flex; align-items: center; gap: 8px; margin-right: 18px; }
+.sync-switch .cap { font: 11px var(--font-mono); color: var(--ink-soft); }
+.sync-switch .seg button { font: 12px var(--font-sans); cursor: pointer; color: var(--ink); }
+.sync-switch .seg button[aria-checked="true"], .sync-switch .seg button[aria-pressed="true"] { color: var(--paper); }
+.sync-switch .seg[hidden] { display: none; }
+.sync-switch .seg button.answer-toggle { font-family: var(--font-mono); }

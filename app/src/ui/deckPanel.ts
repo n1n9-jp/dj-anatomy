@@ -20,6 +20,18 @@ export interface DeckPanelProps {
   pitchPct: number;              // 現在のピッチ（%）。rate = 1 + pitchPct/100
   pitchRangePct: 8 | 16;
   keylock: boolean;
+  /**
+   * 自動合わせで、小節の頭に入るのを待っているあいだ（設計書 3.7）。再生ボタンにこの2行を出す（例「A の 17小節目の頭で入ります」
+   * 「あと 3拍・押すと取り消し」）。押すと onPlayPause（呼び側が取り消す）。
+   */
+  waiting?: { line1: string; line2: string } | null;
+  /**
+   * 自動合わせがこのデッキのピッチを決めているとき、その文（例「自動 +1.59%（126 → 128 BPM）」）。
+   * あるあいだ、ピッチの値の欄にこの文を出し、スライダーとナッジは薄くして触れなくする。
+   */
+  auto?: string | null;
+  /** 手動のときの「答え」（自動ならどうしたか）。ピッチの欄の下に薄く出す。null・未指定なら出さない */
+  answer?: string | null;
 }
 export interface DeckPanelCallbacks {
   onFile(file: File): void;                       // 曲名の欄にドロップ、またはクリックで選んだファイル
@@ -105,9 +117,12 @@ export function mountDeckPanel(el: HTMLElement, callbacks: DeckPanelCallbacks): 
   const pitch = h('div', 'deck-pitch');
   const pitchRow = h('div', 'row');
   const readout = h('span', 'readout');
-  pitchRow.append(h('span', 'cap', undefined, 'ピッチ（ダブルクリックで0%に戻す）'), readout);
-  const sliderHost = h('div');
-  pitch.append(pitchRow, sliderHost);
+  const pitchCap = h('span', 'cap', undefined, 'ピッチ（ダブルクリックで0%に戻す）');
+  pitchRow.append(pitchCap, readout);
+  const sliderHost = h('div', 'pitch-slider');
+  const answerEl = h('div', 'deck-answer', { 'aria-live': 'polite' });
+  answerEl.hidden = true;
+  pitch.append(pitchRow, sliderHost, answerEl);
 
   const opts = h('div', 'deck-opts');
   const rangeSeg = h('div', 'seg', { role: 'radiogroup', 'aria-label': 'ピッチの幅' });
@@ -202,22 +217,39 @@ export function mountDeckPanel(el: HTMLElement, callbacks: DeckPanelCallbacks): 
       keyVal.textContent = p.key ?? '—';
       energyVal.textContent = p.energy === null ? '—' : String(p.energy);
 
-      playBtn.replaceChildren(h('span', `ico ${p.playing ? 'ico-pause' : 'ico-play'}`, { 'aria-hidden': 'true' }), p.playing ? '一時停止' : '再生');
-      playBtn.setAttribute('aria-pressed', String(p.playing));
-      playBtn.setAttribute('aria-label', p.playing ? '一時停止' : '再生');
+      const w = p.waiting ?? null;
+      if (w) {
+        const lines = h('span', 'wait-lines');
+        lines.append(h('span', 'wait-1', undefined, w.line1), h('span', 'wait-2', undefined, w.line2));
+        playBtn.replaceChildren(h('span', 'ico ico-wait', { 'aria-hidden': 'true' }), lines);
+        playBtn.setAttribute('aria-label', `${w.line1}（${w.line2}）`);
+      } else {
+        playBtn.replaceChildren(h('span', `ico ${p.playing ? 'ico-pause' : 'ico-play'}`, { 'aria-hidden': 'true' }), p.playing ? '一時停止' : '再生');
+        playBtn.setAttribute('aria-label', p.playing ? '一時停止' : '再生');
+      }
+      playBtn.classList.toggle('is-waiting', !!w);
+      transport.classList.toggle('is-waiting', !!w);
+      playBtn.setAttribute('aria-pressed', String(p.playing && !w));
+      const auto = p.auto ?? null;
       playBtn.disabled = !playable;
       cueBtn.disabled = !playable;
-      nudgeBack.disabled = !playable;
-      nudgeFwd.disabled = !playable;
-      if (!playable) releases.forEach((r) => r());
+      nudgeBack.disabled = !playable || !!auto;
+      nudgeFwd.disabled = !playable || !!auto;
+      if (!playable || auto) releases.forEach((r) => r());
 
-      const text = formatPitch(p.pitchPct, p.bpm);
+      const text = auto ?? formatPitch(p.pitchPct, p.bpm);
       readout.textContent = text;
+      pitch.classList.toggle('is-auto', !!auto);
+      pitchCap.textContent = auto ? 'ピッチ' : 'ピッチ（ダブルクリックで0%に戻す）';
+      transport.classList.toggle('is-auto', !!auto);
       slider.update({
         value: p.pitchPct, min: -p.pitchRangePct, max: p.pitchRangePct,
         step: 0.01, coarseStep: 0.1, pageStep: 1, tick: 0, resetValue: 0,
-        ariaLabel: `デッキ ${p.deck} のピッチ`, valueText: text, disabled: !playable,
+        ariaLabel: `デッキ ${p.deck} のピッチ`, valueText: text, disabled: !playable || !!auto,
       });
+      const ans = p.answer ?? '';
+      if (answerEl.textContent !== ans) answerEl.textContent = ans;
+      answerEl.hidden = ans === '';
 
       r8.setAttribute('aria-checked', String(p.pitchRangePct === 8));
       r16.setAttribute('aria-checked', String(p.pitchRangePct === 16));

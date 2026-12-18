@@ -741,6 +741,46 @@ describe('ピッチ・ピッチ幅・キーロック', () => {
   });
 });
 
+describe('自動合わせの口（SY-1）', () => {
+  it('setPitch の at：その時刻にエンジンへ予約する（状態とイベントは同じ）', async () => {
+    const s = setup(); await loaded(s);
+    s.a.setPitch('A', 1.02, { at: 33.5 });
+    expect(s.st().decks.A.rate).toBe(1.02);
+    expect(names(s.engines.A.calls)).toEqual([['setRate', 1.02, { at: 33.5 }]]);
+    expect(s.ev().map((e) => [e.type, e.value])).toEqual([['pitch', 1.02]]);
+  });
+
+  it('cancelPlay：予約しただけの再生を止め、待機位置と stop イベントを押す前の位置にする', async () => {
+    const s = setup(); await loaded(s);
+    s.a.play('A', 4, 50);
+    s.engines.A.ctl.held = () => 99;              // 表の止まった位置（前の再生の位置）は使わない
+    s.engines.A.calls.length = 0;
+    s.a.cancelPlay('A', 2.5);
+    await s.a.idle();
+    expect(s.st().decks.A.playing).toBe(false);
+    expect(s.a.parkedPosition('A')).toBe(2.5);
+    expect(s.ev().map((e) => [e.type, e.value])).toEqual([['play', 4], ['stop', 2.5]]);
+    expect(names(s.engines.A.calls).map(([n]) => n)).toEqual(['stop']);
+    // 止まっているデッキには何もしない
+    s.a.cancelPlay('A', 1);
+    expect(s.ev()).toHaveLength(2);
+  });
+
+  it('reschedulePlay：止めてから新しい時刻に予約し直す（イベントは増やさない）。止まっているデッキには何もしない', async () => {
+    const s = setup(); await loaded(s);
+    s.a.reschedulePlay('A', 1, 60);
+    expect(s.engines.A.calls).toEqual([]);
+    s.a.play('A', 4, 50);
+    s.engines.A.calls.length = 0;
+    s.setAudioNow(48);
+    s.a.reschedulePlay('A', 4.5, 61);
+    await s.a.idle();
+    expect(names(s.engines.A.calls)).toEqual([['stop', 48.12], ['start', 4.5, 61]]);
+    expect(s.a.parkedPosition('A')).toBe(4.5);
+    expect(s.ev().map((e) => e.type)).toEqual(['play']);
+  });
+});
+
 describe('ミキサー', () => {
   it('EQ：状態（他の帯域・他のデッキは不変）・チャンネル・イベント（帯域別の type）', () => {
     const s = setup();

@@ -3,6 +3,7 @@
 import { mountDeckPanel, type DeckPanelProps } from '../ui/deckPanel';
 import { mountMixerPanel, type MixerPanelProps } from '../ui/mixerPanel';
 import { mountSlider } from '../ui/slider';
+import { mountSyncSwitch, type SyncSwitchProps } from '../ui/syncSwitch';
 import type { DeckId } from '../types';
 
 const root = document.getElementById('gallery-panel')!;
@@ -113,3 +114,34 @@ for (const c of cases) {
   s.update({ ...c, ariaLabel: c.cap });
 }
 root.append(h3b, single);
+
+// ---- 自動合わせ（SY-1、設計書 3.7）：待っている／自動がピッチを決めている／手動の答え、と切り替え ----
+const h3s = document.createElement('h3'); h3s.textContent = '自動合わせ：小節の頭を待っている（押すと取り消し）／自動がピッチを決めている（スライダーとナッジは触れない）／手動の答え';
+const syncRow = document.createElement('div');
+syncRow.className = 'stage';
+syncRow.dataset.sync = '';
+const syncProps: DeckPanelProps[] = [
+  { ...decks.B, title: 'Tokyo Night Drive', bpm: 126, pitchPct: 1.5873, playing: true,
+    waiting: { line1: 'A の 17小節目の頭で入ります', line2: 'あと 3拍・押すと取り消し' }, auto: '自動 +1.59%（126 → 128 BPM）' },
+  { ...decks.B, title: 'Tokyo Night Drive', bpm: 126, pitchPct: 1.5873, playing: true, auto: '自動 +1.59%（126 → 128 BPM）' },
+  { ...decks.B, title: 'Tokyo Night Drive', bpm: 126, pitchPct: 0, playing: false, answer: '答え：ピッチ +1.59%（126 → 128 BPM）、A の 17小節目の頭で入れる' },
+];
+const syncCells = syncProps.map(() => document.createElement('div'));
+syncRow.append(...syncCells);
+syncProps.forEach((p, i) => mountDeckPanel(syncCells[i], {
+  onFile: () => {}, onPlayPause: () => say(`自動合わせの見本 ${i + 1}：再生ボタン（待っているなら取り消し）`), onCue: () => {},
+  onNudge: (dir, down) => say(`自動合わせの見本 ${i + 1}：ナッジ ${dir} ${down}`), onPitch: (v) => say(`自動合わせの見本 ${i + 1}：ピッチ ${v}`),
+  onPitchRange: () => {}, onKeylock: () => {},
+}).update(p));
+const switchHost = document.createElement('div');
+switchHost.style.cssText = 'display:flex;gap:24px;margin:10px 0 0;';
+const swAuto = document.createElement('div'), swManual = document.createElement('div');
+switchHost.append(swAuto, swManual);
+let swState: SyncSwitchProps = { mode: 'auto', showAnswer: true };
+const sw = mountSyncSwitch(swAuto, {
+  onMode: (m) => { swState = { ...swState, mode: m }; sw.update(swState); say(`合わせ方：${m}`); },
+  onShowAnswer: (on) => { swState = { ...swState, showAnswer: on }; sw.update(swState); say(`答え：${on ? '出す' : '隠す'}`); },
+});
+sw.update(swState);
+mountSyncSwitch(swManual, { onMode: () => {}, onShowAnswer: () => {} }).update({ mode: 'manual', showAnswer: true });
+root.append(h3s, syncRow, switchHost);
